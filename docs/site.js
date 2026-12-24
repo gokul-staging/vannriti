@@ -63,11 +63,22 @@ $('.showcase .next').onclick = () => showLook(selected + 1);
 
 const sizePanel = $('.size-panel');
 const infoPanel = $('.info-panel');
+const finder = $('.finder');
+const findButton = $('.find-print');
 function openPanel(dialog) {
   if (nav.classList.contains('open')) menuToggle.focus();
   menu(false);
   dialog.showModal();
   dialog.scrollTop = 0;
+}
+function dismissPanel(dialog) {
+  dialog.close();
+  // Only a user dismissal clears the picker URL. A deferred close event from
+  // following a result must never erase a newer navigation back to the picker.
+  if (dialog === finder && location.hash === '#' + finder.id) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    findButton.focus({preventScroll: true});
+  }
 }
 all('[data-size-guide], [data-info]').forEach(link => {
   link.setAttribute('aria-haspopup', 'dialog');
@@ -77,11 +88,15 @@ all('[data-size-guide], [data-info]').forEach(link => {
   });
 });
 all('dialog').forEach(dialog => {
-  $('.close', dialog).onclick = () => dialog.close();
+  $('.close', dialog).onclick = () => dismissPanel(dialog);
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    dismissPanel(dialog);
+  });
   dialog.addEventListener('click', event => {
     if (event.target !== dialog) return;
     const {left, right, top, bottom} = dialog.getBoundingClientRect();
-    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close();
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dismissPanel(dialog);
   });
 });
 const cells = all('td', sizePanel);
@@ -98,8 +113,6 @@ all('[data-unit]').forEach(button => {
 });
 
 // Each choice stays on the device. Reuse the same fabric crops as the lookbook.
-const finder = $('.finder');
-const findButton = $('.find-print');
 const matchLink = $('.see-match');
 const finderBack = $('.finder-back');
 const finderSteps = all('.finder-step');
@@ -148,17 +161,13 @@ printChoices.forEach(choice => {
     findStep('result');
   };
 });
-matchLink.onclick = () => finder.close();
+matchLink.onclick = event => {
+  if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) finder.close();
+};
 function followFinderLink() {
   if (location.hash === '#' + finder.id) findStep('cut');
   else if (finder.open) finder.close();
 }
-finder.addEventListener('close', () => {
-  if (location.hash === '#' + finder.id) {
-    history.replaceState(history.state, '', location.pathname + location.search);
-    findButton.focus({preventScroll: true});
-  }
-});
 window.addEventListener('hashchange', followFinderLink);
 
 // The same portraits supply the hero, the scroll sequence and the photo viewer.

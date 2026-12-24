@@ -171,6 +171,15 @@ def check_links(page, url):
     page.goto(url.split("#")[0] + "#find-my-print")
     page.locator(".finder .close").click()
     page.wait_for_function("!location.hash")
+    page.goto(url.split("#")[0] + "#find-my-print")
+    page.locator("[data-options]").last.click()
+    page.locator("[data-print=aazhi]").click()
+    page.locator(".see-match").click()
+    page.wait_for_function("location.hash === '#aazhi'")
+    page.go_back()
+    page.locator(".finder [data-step=cut]").wait_for(state="visible")
+    page.keyboard.press("Escape")
+    page.wait_for_function("!location.hash && !document.querySelector('.finder').open")
     print("Shared links open directly to each print", flush=True)
 
 
