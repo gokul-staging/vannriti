@@ -2,7 +2,7 @@
   "version": 1,
   "site": {
     "finder": true,
-    "ordersOpen": false,
+    "ordersOpen": true,
     "announcement": "Online shopping coming soon !",
     "origin": "Made in Madurai",
     "headline": "Bringing out the",
@@ -60,7 +60,12 @@
       "id": "panithuli",
       "name": "Panithuli",
       "status": "live",
-      "availableSizes": [],
+      "availableSizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
       "type": "Short kurti",
       "cut": "full",
       "colour": "Ivory & blue",
@@ -83,7 +88,13 @@
       "id": "kumkum",
       "name": "Kumkum",
       "status": "live",
-      "availableSizes": [],
+      "availableSizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
       "type": "Short kurti",
       "cut": "full",
       "colour": "Deep red",
@@ -106,7 +117,13 @@
       "id": "aazhi",
       "name": "Aazhi",
       "status": "live",
-      "availableSizes": [],
+      "availableSizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
       "type": "Sleeveless top",
       "cut": "sleeveless",
       "colour": "Ocean blue",
@@ -129,7 +146,13 @@
       "id": "manjal",
       "name": "Manjal",
       "status": "live",
-      "availableSizes": [],
+      "availableSizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
       "type": "Sleeveless top",
       "cut": "sleeveless",
       "colour": "Turmeric",
