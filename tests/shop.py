@@ -48,12 +48,15 @@ def sizing(page,name):
         page.set_viewport_size({'width':w,'height':850 if w<1000 else 940})
         page.wait_for_timeout(50)
         problems=page.evaluate("""() => [document.documentElement,...document.querySelectorAll(
-         'dialog[open],.selection,.size-options,.stock-row,.preview-bar,.product-copy,.sizes,.filter,.cta,.masthead,.price-row,.price-grid,.price-toolbar'
+         'dialog[open],.order-body,.message-card,.message-tools,.message,.selection,.size-options,.stock-row,.preview-bar,.product-copy,.sizes,.filter,.cta,.masthead,.price-row,.price-grid,.price-toolbar'
         )].filter(el=>el.clientWidth && el.scrollWidth>el.clientWidth+1).map(el=>[el.className,el.clientWidth,el.scrollWidth])""")
         assert not problems,(name,w,problems)
         if w in [390,1440]:
             shot(page,name+'-'+str(w))
-        if name=='shop-selection':
+        if name in ['shop-preview','shop-manual']:
+            assert page.locator('.message').evaluate(
+                'el=>el.scrollHeight<=el.clientHeight+1'
+            ),('preview clipped',w)
             assert page.locator('.explain').evaluate(
                 'p=>p.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(p).lineHeight))'
             ),('instruction wrapped',w)
@@ -83,6 +86,24 @@ def run(b):
         # A 204 leaves the product visible, as when the mobile app handles the link.
         route.fulfill(status=204)
     ctx.route('https://ig.me/**',intercept_chat)
+    def review_order(scope,success=True):
+        assert not opened and scope.locator('.order').is_hidden()
+        scope.locator('.review-order').click()
+        scope.locator('.order-preview[open] .message').wait_for()
+        scope.locator('.copy-check' if success else '.copy-help').wait_for()
+        assert not opened and scope.locator('.profile-help').is_hidden()
+        assert scope.locator('.order').inner_text()=='Order in Instagram'
+        assert scope.locator('.explain strong').all_inner_texts()==['Paste','Send']
+        assert scope.locator('.order').is_enabled()
+        if success:
+            assert scope.locator('#order-title').inner_text()=='Copied!'
+            assert scope.locator('.message').input_value()==scope.locator('body').evaluate('()=>window.copied')
+        else:
+            assert scope.locator('.copy-check').is_hidden() and 'Copied' not in scope.locator('#order-title').inner_text()
+    def back_to_order(scope):
+        scope.locator('.edit-order').click()
+        scope.locator('.order-preview').wait_for(state='hidden')
+        assert scope.locator('.review-order').is_visible()
     def order_in_chat(scope):
         assert not opened,opened
         with ctx.expect_event('request',predicate=lambda r:r.url.startswith('https://ig.me/'),timeout=5000):
@@ -123,6 +144,8 @@ def run(b):
     def price(look,size):
         return dom(f'input[data-price="{look}"][data-size="{size}"]')
     def close_piece():
+        if el('.order-preview[open]').count():
+            el('.order-preview .close').click()
         el('.product>.close').click()
         client.wait_for_function("location.hash===''")
     try:
@@ -224,10 +247,9 @@ def run(b):
         act('test-shop')
         frame.locator('[data-piece=kumkum] a').click()
         frame.locator('[data-size=M]').click()
-        frame.locator('.explain span').wait_for()
+        assert frame.locator('body').evaluate("()=>!window.copied")
+        review_order(frame)
         assert 'Collection: Kumkum' in frame.locator('body').evaluate("()=>window.copied")
-        assert frame.locator('.message').is_hidden()
-        assert not opened
         order_in_chat(frame)
         assert dom('[data-act=publish]').count()==0
         assert not data('/shop/stock.json')['open']
@@ -242,8 +264,10 @@ def run(b):
         frame.locator('.product[open]').wait_for()
         assert frame.locator('#piece-title').text_content()=='Kumkum'
         frame.locator('[data-size=M]').click()
-        frame.locator('.order').click()
+        frame.locator('.review-order').click()
         frame.locator('.message').wait_for()
+        assert frame.locator('#order-title').inner_text()=='Order preview'
+        assert frame.locator('.order').is_disabled() and frame.locator('.recopy').is_hidden()
         assert 'Collection: Kumkum' in frame.locator('.message').input_value()
         assert not opened and frame.locator('body').evaluate("()=>!window.copied")
         act('phone')
@@ -291,21 +315,23 @@ def run(b):
         el('[data-piece=kumkum] a').click()
         assert el('[data-size=S]').get_attribute('aria-pressed')=='true'
         assert not client.evaluate('window.copied') and not opened
+        review_order(client)
         order_in_chat(client)
         assert 'Size: S' in client.evaluate('window.copied')
         close_piece()
         client.evaluate('window.denied=true')
         el('[data-piece=kumkum] a').click()
-        el('.order').click()
-        el('.message').wait_for()
+        review_order(client,False)
         assert not opened and 'Size: S' in el('.message').input_value()
         client.evaluate('window.denied=false')
+        el('.recopy').click()
+        el('.copy-check').wait_for()
+        assert el('.message').input_value()==client.evaluate('window.copied') and not opened
         close_piece()
         el('.filter select').select_option('')
         el('[data-piece=kumkum] a').click()
-        assert el('.order').is_disabled() and el('[data-size=XL]').is_disabled()
-        assert el('.order').inner_text()=='Order in Instagram'
-        assert el('.explain strong').all_inner_texts()==['Paste','Send']
+        assert el('.review-order').is_disabled() and el('[data-size=XL]').is_disabled()
+        assert el('.order').is_hidden()
         assert 'Crossed-out' not in el('.product').inner_text()
         el('.thumbs button').last.click()
         assert el('.product-image img').get_attribute('src').endswith('kumkum-print.webp')
@@ -314,19 +340,25 @@ def run(b):
         held=[]
         client.route('**/stock.json',lambda route:held.append(route))
         click_size('S')
+        review_order(client)
         with client.expect_request('**/stock.json'):
             el('.order').click()
         assert el('.order').is_disabled()
+        back_to_order(client)
         click_size('M')
-        el('.explain span').wait_for()
+        assert 'Size: S' in client.evaluate('window.copied')
         with client.expect_response('**/stock.json'):
             held.pop().fulfill(json=data('/shop/stock.json'))
         client.unroute('**/stock.json')
         assert client.evaluate('window.tapped') and not opened
+        review_order(client)
         assert 'Size: M' in client.evaluate('window.copied') and 'Quantity: 1' in client.evaluate('window.copied')
+        client.keyboard.press('Escape')
+        el('.order-preview').wait_for(state='hidden')
+        assert el('.product').is_visible() and el('[data-size=M]').get_attribute('aria-pressed')=='true'
         el('.stepper button').last.click()
         assert el('output').text_content()=='2'
-        assert 'Quantity: 2' in client.evaluate('window.copied') and not opened
+        assert 'Quantity: 1' in client.evaluate('window.copied') and not opened
         el('.product .guide').click()
         el('.units button').last.click()
         assert el('td').first.inner_text()=='81.3–86.4'
@@ -335,19 +367,28 @@ def run(b):
         assert el('.product').is_visible() and el('.chart').is_hidden()
         sizing(client,'shop-selection')
         axe(client,'product')
+        review_order(client)
+        sizing(client,'shop-preview')
+        axe(client,'order preview')
         success=client.evaluate('window.copied')
         assert '1249' not in success and '₹' not in success
-        assert el('.message').is_hidden() and not opened
+        assert el('.message').is_visible() and not opened
         for part in ['Hi Vannriti! ❤️','🌸 Collection: Kumkum','📏 Size: M','🎨 Colour: Deep red','🛍️ Quantity: 2','availability and pricing?']:
             assert part in success,part
+        client.evaluate("window.copied='other text'")
+        el('.recopy').click()
+        el('.copy-check').wait_for()
+        assert client.evaluate('window.copied')==success and not opened
         order_in_chat(client)
         shot(client,'shop-order-copied')
         axe(client,'copied')
+        back_to_order(client)
+        assert el('output').text_content()=='2'
         client.set_viewport_size({'width':390,'height':844})
         client.evaluate("window.denied=true")
         click_size('L')
-        el('.message').wait_for()
-        assert not opened and el('.explain span').is_hidden()
+        review_order(client,False)
+        assert client.evaluate('window.copied')==success and not opened
         el('.message').click()
         assert el('.message').evaluate('t=>t.selectionEnd-t.selectionStart===t.value.length')
         el('.order').scroll_into_view_if_needed()
@@ -358,6 +399,7 @@ def run(b):
         axe(client,'manual')
         order_in_chat(client)
         close_piece()
+        client.evaluate('window.denied=false')
         shop('#panithuli')
         el('.product[open]').wait_for()
         assert el('#piece-title').text_content()=='Panithuli'
@@ -368,14 +410,22 @@ def run(b):
         act('stock:0:2')
         publish()
         click_size('M')
+        review_order(client)
+        client.route('**/stock.json',lambda route:route.fulfill(body='not-json'))
+        el('.order').click()
+        el('.order-error').wait_for()
+        assert el('.order').is_enabled() and not opened and el('.profile-help').is_hidden()
+        assert el('.message').input_value()==client.evaluate('window.copied')
+        client.unroute('**/stock.json')
         el('.order').click()
         el('.refresh').wait_for()
-        assert not opened and el('.order').is_hidden()
+        assert not opened and el('.order').is_hidden() and el('.review-order').is_hidden()
         el('.refresh').click()
         el('.product[open]').wait_for()
         assert el('[data-size=M]').is_disabled()
         click_size('L')
         client.route('**/stock.json',lambda route:route.fulfill(body='{}',status=200))
+        review_order(client)
         el('.order').click()
         el('.refresh').wait_for()
         assert not opened
@@ -384,7 +434,7 @@ def run(b):
         el('.product[open]').wait_for()
         client.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
         click_size('L')
-        el('.message').wait_for()
+        review_order(client,False)
         assert not opened and 'Size: L' in el('.message').input_value()
         order_in_chat(client)
         start()

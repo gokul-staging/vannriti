@@ -6,6 +6,7 @@ const paths={
   diagonal:'M5 19 19 5M6 5h13v13',close:'M5 5l14 14M19 5 5 19',
   ruler:'M2 16 16 2l6 6L8 22zM7 11l3 3m0-6 2 2m1-5 3 3',
   instagram:'M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5zm8 9a4 4 0 1 1-8 0 4 4 0 1 1 8 0m1-5h.05',
+  check:'M5 12l4.5 4.5L19 7',copy:'M9 8h10q2 0 2 2v10q0 2-2 2H9q-2 0-2-2V10q0-2 2-2ZM3 16H2V4q0-2 2-2h11v2',
   plus:'M5 12h14M12 5v14',minus:'M5 12h14'
 };
 const icon=name=>`<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`;
@@ -37,6 +38,30 @@ function sizeGuide(sizes,s){
     <p>${e(s.measurements)}</p>
   </dialog>`;
 }
+function orderPreview(s){
+  return `<dialog class="order-preview" aria-labelledby="order-title" aria-describedby="order-help">
+    <button type="button" class="circle close" aria-label="Close order preview">${icon('close')}</button>
+    <div class="order-body">
+      <div class="order-heading">
+        <span class="copy-check" hidden>${icon('check')}</span>
+        <h2 id="order-title" tabindex="-1" aria-live="polite">Your message</h2>
+      </div>
+      <p class="copy-help" role="status" hidden></p>
+      <div class="message-card">
+        <div class="message-tools">
+          <span>${icon('instagram')}@${e(s.instagram)}</span>
+          <button type="button" class="recopy">${icon('copy')}<span>Copy again</span></button>
+        </div>
+        <textarea class="message" rows="9" readonly aria-label="Your Instagram order message"></textarea>
+      </div>
+      <p class="order-error" role="alert" hidden></p>
+      <button type="button" class="cta order" data-chat="https://ig.me/m/${e(s.instagram)}" aria-describedby="order-help">${icon('instagram')}Order in Instagram</button>
+      <p class="explain" id="order-help"><strong>Paste</strong> the message in chat and tap <strong>Send</strong>.</p>
+      <p class="profile-help" hidden>If the chat doesn’t open, choose Message on <a href="${profile(s)}" target="_blank" rel="noopener noreferrer">@${e(s.instagram)}</a>.</p>
+      <button type="button" class="edit-order">${icon('back')}Edit order</button>
+    </div>
+  </dialog>`;
+}
 function selection(l,sizes,s){
   const unavailable=status(l),enabled=orderable(l);
   const photos=[{src:l.photo,alt:l.photoAlt||l.name},{src:l.detail,alt:l.detailAlt||l.name+' fabric'},...l.extra];
@@ -64,20 +89,16 @@ function selection(l,sizes,s){
         ${enabled?`<div class="quantity-row"><strong>Quantity</strong>
           <div class="stepper"><button type="button" aria-label="Decrease quantity" disabled>${icon('minus')}</button><output aria-label="Quantity">1</output><button type="button" aria-label="Increase quantity">${icon('plus')}</button></div>
         </div>
-        <div class="handoff" hidden>
-          <label for="order-message">Copy this message before opening Instagram.</label>
-          <textarea id="order-message" class="message" rows="9" readonly></textarea>
-        </div>
-        <button type="button" class="cta order" data-chat="https://ig.me/m/${e(s.instagram)}" aria-describedby="order-help" disabled>${icon('instagram')}Order in Instagram</button>
-        <p class="explain" id="order-help" role="status"><span hidden>Copied! </span><strong>Paste</strong> your order in chat and tap <strong>Send</strong>.</p>
+        <button type="button" class="cta review-order" aria-haspopup="dialog" aria-describedby="review-help" disabled>Review order ${icon('arrow')}</button>
+        <p class="review-help" id="review-help">We’ll copy your message for Instagram.</p>
         <p class="feedback" role="status" hidden></p>
-        <button type="button" class="refresh" hidden>Refresh availability</button>
-        <p class="profile-help" hidden>If the chat doesn’t open, choose Message on <a href="${profile(s)}" target="_blank" rel="noopener noreferrer">@${e(s.instagram)}</a>.</p>`:`<p class="inactive">${l.status==='soon'?'Follow us for the release date.':'Follow us for restock updates.'}</p>${social(s)}`}
+        <button type="button" class="refresh" hidden>Refresh availability</button>`:`<p class="inactive">${l.status==='soon'?'Follow us for the release date.':'Follow us for restock updates.'}</p>${social(s)}`}
         <details><summary>About this piece</summary><p>${e(l.description)}</p>
           <ul>${l.features.map(feature=>'<li>'+e(feature)+'</li>').join('')}</ul>
         </details>
         <details><summary>Shipping &amp; returns</summary><p>${e(s.shipping)}</p></details>
       </section>
+      ${enabled?orderPreview(s):''}
     </div>
   </template>`;
 }
@@ -115,8 +136,8 @@ export function renderShop(input,{preview=false,initial='',test=false}={}){
   <meta property="og:description" content="${message}">
   <link rel="icon" href="assets/brand/mark.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/shop/shop.css?v=2">
-  ${open?'<script src="assets/shop/shop.js?v=3" defer></script>':''}
+  <link rel="stylesheet" href="assets/shop/shop.css?v=3">
+  ${open?'<script src="assets/shop/shop.js?v=4" defer></script>':''}
 </head>
 <body data-handle="${e(s.instagram)}"${preview?' data-preview data-initial="'+e(initial)+'"':''}${preview&&test?' data-test-chat':''}>
   <a class="skip" href="#collection">Skip to the collection</a>

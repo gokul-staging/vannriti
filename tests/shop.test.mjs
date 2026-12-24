@@ -59,9 +59,12 @@ test('the shop, availability file and lookbook agree on the only orderable dress
   const ready=prepare(data);
   const open=renderShop(data);
   assert.doesNotMatch(open,/Private sample|look-hidden|supabase|studio\.js|customer-note|admin\//);
+  assert.equal(open.match(/class="cta review-order"/g).length,1);
+  assert.equal(open.match(/<dialog class="order-preview"/g).length,1);
   assert.equal(open.match(/class="cta order"/g).length,1);
   assert.equal(open.match(/Order in Instagram<\/button>/g).length,1);
-  assert.match(open,/<strong>Paste<\/strong> your order in chat and tap <strong>Send<\/strong>/);
+  assert.match(open,/<strong>Paste<\/strong> the message in chat and tap <strong>Send<\/strong>/);
+  assert.match(open,/<dialog class="order-preview"[^>]*>[\s\S]*?<textarea class="message"[^>]*readonly[\s\S]*?Order in Instagram<\/button>[\s\S]*?id="order-help"[\s\S]*?<\/dialog>/);
   assert.doesNotMatch(open,/Crossed-out sizes|Copy &amp; open Instagram|Open Instagram chat/i);
   assert.match(open,/aria-label="S, sold out" disabled/);
   assert.equal(open.match(/class="badge">Sold out/g).length,2);
