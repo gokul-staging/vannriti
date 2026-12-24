@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 922 164">
+  <title>Vannriti</title>
+  <path stroke="#91311d" stroke-width="10" stroke-linejoin="miter" fill="none"
+    d="M6 55 57 152 108 55M137 158 190 62 244 158M299 160V58L377 153 378 55M444 160V58L522 153V55M588 160V60H630A27.5 27.5 0 0 1 630 115H588M625 115 658 159M721 55V160M769 60H852M810.5 60V160M899 55V160"/>
+  <g fill="#e9ae32">
+    <circle cx="721" cy="22" r="20"/>
+    <circle cx="899" cy="22" r="20"/>
+  </g>
+</svg>

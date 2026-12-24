@@ -1,0 +1,15 @@
+# Keep original media and account exports out of source control.
+/archive/
+/incoming/
+/instagram-*/
+*.zip
+*.har
+*.log
+*.env
+.env.*
+.venv/
+.vercel/
+node_modules/
+__pycache__/
+.DS_Store
+/previews/

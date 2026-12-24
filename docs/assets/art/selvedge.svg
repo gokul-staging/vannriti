@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 44" width="168" height="44" fill="none">
+  <path d="M0 2h168M0 42h168" stroke="#ae6346" stroke-width=".8"/>
+  <path d="M0 5h168M0 39h168" stroke="#b27147" stroke-width=".8" stroke-dasharray="1.5 2.5"/>
+  <path d="M0 22C18 7 32 6 42 22S66 37 84 22 116 6 126 22s24 15 42 0" stroke="#6e7950" stroke-width="1.4"/>
+  <g id="v">
+    <g fill="#64734f">
+      <path d="M4 21q6-13 19-12-5 7-19 12M13 16q5-1 7 6-6 0-7-6m18-3Q22 11 20 18q5 1 11-5M35 16Q31 8 24 8q3 5 11 8M37 18q-4-3-10 2 6 2 10-2"/>
+      <path d="M51 29q4 8 14 6-4-5-14-6M58 33q6-2 6-7-7 0-6 7m8-2q-2-10 5-10 1 6-5 10m4-2q7 2 12-4-6-1-12 4"/>
+    </g>
+    <path d="M42 30c-2-6-9-5-9-15 3 3 6 2 9 8 3-6 7-6 10-8 0 9-8 10-10 15Z" fill="#ae4228"/>
+    <path d="M42 21q-6-6 0-13 6 7 0 13" fill="#ce7533"/>
+    <path d="M42 31q-6 0-10-7 5 1 10 7m0 0q6 0 10-7-5 1-10 7" fill="#6e7950"/>
+    <g fill="#ca812d"><circle cx="6" cy="29" r="2"/><circle cx="77" cy="15" r="2"/><circle cx="42" cy="34" r="1.7"/></g>
+    <path d="M0 26q-4-4 0-8 4 4 0 8" fill="#983a20"/>
+  </g>
+  <use href="#v" transform="translate(84 0)"/>
+  <path d="M168 26q-4-4 0-8" fill="#983a20"/>
+</svg>

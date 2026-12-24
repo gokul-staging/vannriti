@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://gokul-staging.github.io/vannriti/sitemap.xml
