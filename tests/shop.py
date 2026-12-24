@@ -53,6 +53,10 @@ def sizing(page,name):
         assert not problems,(name,w,problems)
         if w in [390,1440]:
             shot(page,name+'-'+str(w))
+        if name=='shop-selection':
+            assert page.locator('.explain').evaluate(
+                'p=>p.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(p).lineHeight))'
+            ),('instruction wrapped',w)
         if name=='open-lookbook':
             assert page.locator('.header-inner').evaluate("""el=>{
               const bounds=Array.from(el.children,c=>c.getBoundingClientRect()).filter(r=>r.width&&r.height)
@@ -73,12 +77,23 @@ def run(b):
     ctx=b.new_context(viewport={'width':1440,'height':950},has_touch=True)
     # The browser never contacts Instagram and never touches a person's clipboard.
     ctx.route('https://**',lambda route:route.fulfill(body='<title>External link stub</title>',content_type='text/html'))
+    opened=[]
+    def intercept_chat(route):
+        opened.append(route.request.url)
+        # A 204 leaves the product visible, as when the mobile app handles the link.
+        route.fulfill(status=204)
+    ctx.route('https://ig.me/**',intercept_chat)
+    def order_in_chat(scope):
+        assert not opened,opened
+        with ctx.expect_event('request',predicate=lambda r:r.url.startswith('https://ig.me/'),timeout=5000):
+            scope.locator('.order').click()
+        scope.locator('.profile-help').wait_for()
+        assert opened==['https://ig.me/m/vannriti'],opened
+        opened.clear()
     ctx.add_init_script("""Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
       writeText:text=>{window.tapped=navigator.userActivation.isActive;
         if(window.denied)return Promise.reject(new Error('NotAllowedError'));
         window.copied=text; return Promise.resolve();}}});
-      document.addEventListener('click',ev=>{const a=ev.target.closest('.direct');
-        if(a){ev.preventDefault(); window.opened=a.href;}},true);
     """)
     admin=ctx.new_page()
     client=ctx.new_page()
@@ -114,13 +129,15 @@ def run(b):
         # Use only isolated localhost publications, even if tests run after launch.
         if field('site.ordersOpen').is_checked():
             field('site.ordersOpen').uncheck()
-        for b in dom('.size-options [aria-pressed=true]').all():
-            b.click()
+        # Every deselection changes the indices of the remaining matches.
+        stocked=dom('.size-options [aria-pressed=true]')
+        for _ in range(stocked.count()):
+            stocked.first.click()
         if not dom('[data-act=save]').is_disabled():
             publish()
             navigation('inventory')
         shop()
-        assert el('.piece').count()==4 and el('.prepare, .product, .direct, script').count()==0
+        assert el('.piece').count()==4 and el('.order, .product, script').count()==0
         assert not data('/shop/stock.json')['open']
         assert not field('site.ordersOpen').is_checked()
         assert dom('.size-options button[aria-pressed=true]').count()==0
@@ -148,12 +165,11 @@ def run(b):
         act('test-shop')
         frame.locator('[data-piece=kumkum] a').click()
         frame.locator('[data-size=M]').click()
-        frame.locator('.prepare').click()
-        frame.locator('.message').wait_for()
-        assert 'Collection: Kumkum' in frame.locator('.message').input_value()
-        assert frame.locator('.direct').is_visible()
-        assert frame.locator('body').evaluate("()=>window.opened")=='https://ig.me/m/vannriti'
-        assert frame.locator('body').evaluate("()=>window.copied") == frame.locator('.message').input_value()
+        frame.locator('.explain span').wait_for()
+        assert 'Collection: Kumkum' in frame.locator('body').evaluate("()=>window.copied")
+        assert frame.locator('.message').is_hidden()
+        assert not opened
+        order_in_chat(frame)
         assert dom('[data-act=publish]').count()==0
         assert not data('/shop/stock.json')['open']
         shot(admin,'studio-test-order')
@@ -167,10 +183,10 @@ def run(b):
         frame.locator('.product[open]').wait_for()
         assert frame.locator('#piece-title').text_content()=='Kumkum'
         frame.locator('[data-size=M]').click()
-        frame.locator('.prepare').click()
+        frame.locator('.order').click()
         frame.locator('.message').wait_for()
-        assert frame.locator('.direct').is_hidden()
-        assert frame.locator('body').evaluate("()=>!window.opened && !window.copied")
+        assert 'Collection: Kumkum' in frame.locator('.message').input_value()
+        assert not opened and frame.locator('body').evaluate("()=>!window.copied")
         act('phone')
         shot(admin,'studio-shop-preview')
         act('desktop')
@@ -197,10 +213,10 @@ def run(b):
         sizing(client,'shop-grid')
         axe(client,'collection')
         el('.piece-link').nth(2).click()
-        assert el('.product[open] .size:disabled').count()==5 and el('.product .prepare').count()==0
+        assert el('.product[open] .size:disabled').count()==5 and el('.product .order').count()==0
         close_piece()
         el('.piece-link').last.click()
-        assert el('.product[open] .size:disabled').count()==5 and el('.product .prepare').count()==0
+        assert el('.product[open] .size:disabled').count()==5 and el('.product .order').count()==0
         client.keyboard.press('Escape')
         client.wait_for_function("location.hash===''")
         el('.filter select').select_option('XL')
@@ -211,16 +227,43 @@ def run(b):
         assert el('.piece:visible').count()==1
         el('[data-piece=kumkum] a').click()
         assert el('[data-size=S]').get_attribute('aria-pressed')=='true'
+        assert not client.evaluate('window.copied') and not opened
+        order_in_chat(client)
+        assert 'Size: S' in client.evaluate('window.copied')
+        close_piece()
+        client.evaluate('window.denied=true')
+        el('[data-piece=kumkum] a').click()
+        el('.order').click()
+        el('.message').wait_for()
+        assert not opened and 'Size: S' in el('.message').input_value()
+        client.evaluate('window.denied=false')
         close_piece()
         el('.filter select').select_option('')
         el('[data-piece=kumkum] a').click()
-        assert el('.prepare').is_disabled() and el('[data-size=XL]').is_disabled()
+        assert el('.order').is_disabled() and el('[data-size=XL]').is_disabled()
+        assert el('.order').inner_text()=='Order in Instagram'
+        assert el('.explain strong').all_inner_texts()==['Paste','Send']
+        assert 'Crossed-out' not in el('.product').inner_text()
         el('.thumbs button').last.click()
         assert el('.product-image img').get_attribute('src').endswith('kumkum-print.webp')
         el('.thumbs button').first.click()
+        # A previous order tap cannot launch chat after the buyer changes size.
+        held=[]
+        client.route('**/stock.json',lambda route:held.append(route))
+        click_size('S')
+        with client.expect_request('**/stock.json'):
+            el('.order').click()
+        assert el('.order').is_disabled()
         click_size('M')
+        el('.explain span').wait_for()
+        with client.expect_response('**/stock.json'):
+            held.pop().fulfill(json=data('/shop/stock.json'))
+        client.unroute('**/stock.json')
+        assert client.evaluate('window.tapped') and not opened
+        assert 'Size: M' in client.evaluate('window.copied') and 'Quantity: 1' in client.evaluate('window.copied')
         el('.stepper button').last.click()
         assert el('output').text_content()=='2'
+        assert 'Quantity: 2' in client.evaluate('window.copied') and not opened
         el('.product .guide').click()
         el('.units button').last.click()
         assert el('td').first.inner_text()=='81.3–86.4'
@@ -229,31 +272,27 @@ def run(b):
         assert el('.product').is_visible() and el('.chart').is_hidden()
         sizing(client,'shop-selection')
         axe(client,'product')
-        el('.prepare').click()
-        client.wait_for_function('window.opened')
-        assert client.evaluate('window.tapped && window.opened')=='https://ig.me/m/vannriti'
         success=client.evaluate('window.copied')
-        assert success==el('.message').input_value()
+        assert el('.message').is_hidden() and not opened
         for part in ['Hi Vannriti! ❤️','🌸 Collection: Kumkum','📏 Size: M','🎨 Colour: Deep red','🛍️ Quantity: 2','availability and pricing?']:
             assert part in success,part
+        order_in_chat(client)
         shot(client,'shop-order-copied')
         axe(client,'copied')
-        click_size('L')
-        assert el('.handoff').is_hidden() and el('.message').input_value()==''
         client.set_viewport_size({'width':390,'height':844})
-        client.evaluate("window.denied=true;window.opened=''")
-        el('.prepare').click()
-        el('.direct').wait_for()
-        assert client.evaluate("window.opened===''")
+        client.evaluate("window.denied=true")
+        click_size('L')
+        el('.message').wait_for()
+        assert not opened and el('.explain span').is_hidden()
+        el('.message').click()
         assert el('.message').evaluate('t=>t.selectionEnd-t.selectionStart===t.value.length')
-        assert el('.direct').evaluate('a=>a.getBoundingClientRect().bottom<=innerHeight')
+        el('.order').scroll_into_view_if_needed()
         shot(client,'shop-copy-blocked-mobile')
         assert 'Size: L' in el('.message').input_value()
         assert el('.profile-help a').get_attribute('href')=='https://www.instagram.com/vannriti/'
         sizing(client,'shop-manual')
         axe(client,'manual')
-        el('.direct').click()
-        assert client.evaluate('window.opened')=='https://ig.me/m/vannriti'
+        order_in_chat(client)
         close_piece()
         shop('#panithuli')
         el('.product[open]').wait_for()
@@ -265,26 +304,25 @@ def run(b):
         act('stock:0:2')
         publish()
         click_size('M')
-        client.evaluate("window.opened=''")
-        el('.prepare').click()
+        el('.order').click()
         el('.refresh').wait_for()
-        assert not client.evaluate('window.opened') and el('.direct').is_hidden()
+        assert not opened and el('.order').is_hidden()
         el('.refresh').click()
         el('.product[open]').wait_for()
         assert el('[data-size=M]').is_disabled()
         click_size('L')
         client.route('**/stock.json',lambda route:route.fulfill(body='{}',status=200))
-        el('.prepare').click()
+        el('.order').click()
         el('.refresh').wait_for()
-        assert not client.evaluate('window.opened')
+        assert not opened
         client.unroute('**/stock.json')
         client.reload()
         el('.product[open]').wait_for()
-        click_size('L')
         client.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
-        el('.prepare').click()
-        el('.direct').wait_for()
-        assert not client.evaluate('window.opened')
+        click_size('L')
+        el('.message').wait_for()
+        assert not opened and 'Size: L' in el('.message').input_value()
+        order_in_chat(client)
         start()
         navigation('sizes')
         field('sizes.0.0').fill('XXS')

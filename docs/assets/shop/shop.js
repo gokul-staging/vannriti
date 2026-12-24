@@ -94,116 +94,121 @@
     catch { return false; }
   }
   function order(section){
-    const action=$('.prepare',section);
+    const action=$('.order',section);
     if(!action)return;
     const info=section.dataset;
     const choices=all('.size',section),stepper=$('.stepper',section),total=$('output',stepper);
     const [less,more]=all('button',stepper);
     const note=$('.feedback',section),box=$('.handoff',section),message=$('.message',section);
-    const direct=$('.direct',section),explain=$('.explain',section),refresh=$('.refresh',section);
-    const label=action.innerHTML;
+    const explain=$('.explain',section),copied=$('span',explain),refresh=$('.refresh',section);
+    const profile=$('.profile-help',section),label=action.innerHTML;
     let quantity=1,selected='',version=0;
+    const stillHere=token=>token===version&&section.isConnected&&product.open;
+    function orderText(){
+      return [
+        'Hi Vannriti! ❤️',"I'd love to order this piece.",'',
+        '🌸 Collection: '+info.name,'📏 Size: '+selected,'🎨 Colour: '+info.colour,'🛍️ Quantity: '+quantity,
+        '','Could you please confirm availability and pricing?'
+      ].join('\n');
+    }
     function say(text){
       note.textContent=text;
       note.hidden=!text;
     }
-    function reset(){
-      version++;
+    function showMessage(){
+      copied.hidden=true;
+      message.value=orderText();
+      box.hidden=false;
+      if(simulate)$('label',box).textContent='Studio preview only. This is the message customers can send on Instagram.';
+    }
+    message.onclick=message.onfocus=()=>message.select();
+    async function update(autoCopy=true){
+      const token=++version;
       message.value='';
-      box.hidden=refresh.hidden=true;
-      action.hidden=explain.hidden=false;
-      action.disabled=!selected;
-      direct.hidden=simulate;
+      copied.hidden=box.hidden=profile.hidden=true;
       action.innerHTML=label;
       less.disabled=quantity===1;
-      more.disabled=false;
       total.value=String(quantity);
       say('');
+      action.disabled=!selected;
+      // Viewing a filtered piece, restoring history or previewing a draft must
+      // never overwrite the clipboard. Only deliberate choices start a copy.
+      if(!autoCopy||!selected||simulate)return;
+      action.disabled=true;
+      const success=await copyText(orderText());
+      if(!stillHere(token))return;
+      action.disabled=false;
+      if(success)copied.hidden=false;
+      else showMessage();
     }
-    function offer(button){
+    function offer(button,autoCopy=true){
       if(button.disabled)return;
       selected=button.dataset.size;
       choices.forEach(choice=>choice.setAttribute('aria-pressed',String(choice===button)));
-      reset();
+      update(autoCopy);
     }
     choices.forEach(button=>button.onclick=()=>offer(button));
-    less.onclick=()=>{quantity=Math.max(1,quantity-1);reset();};
-    more.onclick=()=>{quantity++;reset();};
+    less.onclick=()=>{quantity=Math.max(1,quantity-1);update();};
+    more.onclick=()=>{quantity++;update();};
     const filtered=choices.find(button=>button.dataset.size===filter.value);
-    if(filtered)offer(filtered);
+    if(filtered)offer(filtered,false);
     refresh.onclick=()=>location.reload();
-    const stillHere=token=>token===version&&section.isConnected&&product.open;
     function outdated(){
       version++;
-      box.hidden=action.hidden=explain.hidden=true;
+      box.hidden=profile.hidden=action.hidden=explain.hidden=true;
       refresh.hidden=false;
       choices.forEach(b=>b.disabled=true);
       more.disabled=less.disabled=true;
       say('Availability has changed. Refresh the collection to check your size again.');
       refresh.focus({preventScroll:true});
     }
-    function manual(){
-      say('Copy the message below, then open our Instagram chat and paste it.');
-      message.focus({preventScroll:true});
-      message.select();
-      message.setSelectionRange(0,message.value.length);
-    }
     action.onclick=async()=>{
-      if(!selected || action.disabled || !choices.some(b=>!b.disabled&&b.dataset.size===selected))return;
+      if(!selected||action.disabled||!choices.some(b=>!b.disabled&&b.dataset.size===selected))return;
+      if(simulate){showMessage();return;}
       const token=++version;
-      const text=[
-        'Hi Vannriti! ❤️',"I'd love to order this piece.",'',
-        '🌸 Collection: '+info.name,'📏 Size: '+selected,'🎨 Colour: '+info.colour,'🛍️ Quantity: '+quantity,
-        '','Could you please confirm availability and pricing?'
-      ].join('\n');
       action.disabled=true;
+      say('');
+      // A size can already be selected by the collection filter. In that case
+      // start the copy on this tap, before waiting for the current stock.
+      const needsCopy=copied.hidden&&box.hidden;
+      const copying=needsCopy?copyText(orderText()):true;
       action.textContent='Checking availability…';
-      // A customer may have left this page open while a size sold out. Never
-      // open Instagram until the latest published stock agrees with this piece.
-      const copied=simulate?false:copyText(text);
       try{
-        const [canOrder,success]=await Promise.all([verified(info,selected),copied]);
+        const [canOrder,success]=await Promise.all([verified(info,selected),copying]);
         if(!stillHere(token))return;
         if(!canOrder){outdated();return;}
-        action.hidden=explain.hidden=true;
-        message.value=text;
-        box.hidden=false;
-        if(!simulate)direct.hidden=false;
-        if(simulate){
-          say('Studio preview only. This is the message customers can send on Instagram.');
-          direct.hidden=$('.profile-help',section).hidden=true;
-        }else if(success){
-          say('Order details copied! Paste them into the Instagram chat and tap Send.');
-        }else{
-          manual();
+        if(!success){
+          showMessage();
+          message.focus({preventScroll:true});
+          box.scrollIntoView({block:'center',behavior:'instant'});
+          return;
         }
-        // Bring both the copy instructions and the manual chat link into view.
-        note.scrollIntoView({block:'start',behavior:'instant'});
-        if(success){
-          // The visible link also works when an in-app browser blocks a new tab.
-          if(!preview && matchMedia('(pointer: coarse)').matches)direct.removeAttribute('target');
-          direct.click();
-        }
+        if(needsCopy)copied.hidden=false;
+        profile.hidden=false;
+        // This explicit button press is the only route to the chat. Keep
+        // Studio open when testing, and avoid pop-up blockers in the shop.
+        if(preview)window.open(action.dataset.chat,'_blank','noopener,noreferrer');
+        else location.assign(action.dataset.chat);
       }catch{
-        if(!stillHere(token))return;
-        reset();
-        say('Couldn’t check availability. Check your connection and try again.');
+        if(stillHere(token))say('Couldn’t check availability. Check your connection and try again.');
+      }finally{
+        if(stillHere(token)){
+          action.innerHTML=label;
+          action.disabled=false;
+        }
       }
     };
-    // Revalidate handoffs on return from the app, including browser back/forward cache.
     section.addEventListener('recheck',async()=>{
-      if(!selected||preview||box.hidden)return;
+      if(!selected||preview||action.hidden)return;
+      // The customer may have copied something else while away from the shop.
+      copied.hidden=true;
+      if(profile.hidden)return;
       const token=version;
-      direct.hidden=true;
       try{
         const valid=await verified(info,selected);
-        if(!stillHere(token))return;
-        if(!valid){outdated();return;}
-        direct.hidden=false;
+        if(stillHere(token)&&!valid)outdated();
       }catch{
-        if(!stillHere(token))return;
-        reset();
-        say('Check your connection and try again.');
+        if(stillHere(token))say('Check your connection and try again.');
       }
     });
   }

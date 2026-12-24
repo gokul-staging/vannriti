@@ -141,7 +141,6 @@ dialog[open]{animation:enter .29s var(--ease)}
 .size{font-size:15px;font-weight:550;min-width:46px;min-height:46px;max-width:100%;padding:7px 13px;border-radius:9px;border:1px solid #ac9081;background:var(--cream);transition:background .2s}
 .size[aria-pressed=true],.size:enabled:hover{background:var(--accent);border-color:var(--accent);color:white}
 .size:disabled{color:#786257;text-decoration:line-through;border:1px dashed #cdbdaf;background:#f3ebdf}
-.legend{margin-top:8px;color:var(--muted);font-size:12px}
 .quantity-row{margin:16px 0}
 .stepper{border:1px solid #bdab99;border-radius:28px;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600}
 .stepper button{display:grid;place-items:center;width:43px;height:43px;border-radius:50%;color:var(--accent)}
@@ -154,9 +153,12 @@ output{text-align:center;min-width:24px;font-variant-numeric:tabular-nums}
 .cta:disabled{background:#e5dcd0;color:#6b584f}
 .cta:hover:not(:disabled){background:var(--ink)}
 .explain,.profile-help,.feedback{font-size:13px;line-height:1.5;text-align:center;color:var(--muted);text-wrap:pretty;margin-top:12px}
+.explain{margin-top:9px}
+.explain strong,.explain span{color:var(--accent);font-weight:750}
+.explain span{font-weight:600}
 .feedback{font-size:14px;font-weight:600;color:var(--accent);text-align:left;scroll-margin-top:64px}
 .message::selection{background:#f4cd8d;color:#382016}
-.handoff{padding-top:12px}
+.handoff label{display:block;margin-bottom:8px;color:var(--accent);font-size:14px;font-weight:600}
 .message{resize:vertical;padding:15px;display:block;width:100%;border:1px dashed var(--accent);background:var(--cream);border-radius:9px;line-height:1.43;min-height:238px;font-size:15px;margin:0 0 15px;overflow:auto;user-select:text;-webkit-user-select:text}
 .inactive{margin-top:24px;color:var(--muted)}
 .selection details{border-top:1px solid var(--line);font-size:14px}

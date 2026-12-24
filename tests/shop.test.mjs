@@ -32,7 +32,7 @@ test('existing catalogs and old drafts default to paused with no purchasable siz
   current.looks[0].availableSizes=['S'];
   assert.ok(!shopStock(current).open);
   assert.deepEqual(shopStock(current).items,[]);
-  assert.doesNotMatch(renderShop(current),/ig\.me|class="prepare"|<script |data-size=/);
+  assert.doesNotMatch(renderShop(current),/ig\.me|class="cta order"|<script |data-size=/);
   assert.doesNotMatch(prepare(current).files['docs/index.html'],/shop\.vannriti\.app/);
 });
 test('stock follows labels, never positions, and removed or unrecognized sizes cannot be ordered',()=>{
@@ -59,14 +59,18 @@ test('the shop, availability file and lookbook agree on the only orderable dress
   const ready=prepare(data);
   const open=renderShop(data);
   assert.doesNotMatch(open,/Private sample|look-hidden|supabase|studio\.js|customer-note|admin\//);
-  assert.equal(open.match(/class="cta direct"/g).length,1);
+  assert.equal(open.match(/class="cta order"/g).length,1);
+  assert.equal(open.match(/Order in Instagram<\/button>/g).length,1);
+  assert.match(open,/<strong>Paste<\/strong> your order in chat and tap <strong>Send<\/strong>/);
+  assert.doesNotMatch(open,/Crossed-out sizes|Copy &amp; open Instagram|Open Instagram chat/i);
+  assert.match(open,/aria-label="S, sold out" disabled/);
   assert.equal(open.match(/class="badge">Sold out/g).length,2);
   assert.equal(open.match(/class="badge">Coming soon/g).length,1);
   assert.equal(ready.files['docs/index.html'].match(/class="button shop-dress"/g).length,1);
   assert.equal(ready.files['docs/index.html'].match(/class="[^"]*open-look"/g).length,4);
   const [first]=ready.catalog.looks;
   assert.deepEqual(shopStock(publicCatalog(normalize(data))).items,[{id:first.id,name:first.name,colour:first.colour,sizes:['XS','M']}]);
-  assert.match(open,/href="https:\/\/ig\.me\/m\/vannriti"/);
+  assert.match(open,/data-chat="https:\/\/ig\.me\/m\/vannriti"/);
   assert.doesNotMatch(open,/ig\.me\/[^"]*\?/);
 });
 test('shop data and preview URLs are escaped and the Instagram address is validated',()=>{
