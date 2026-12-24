@@ -1,5 +1,6 @@
 import {normalize, uploadPath} from './catalog.mjs';
 import {reconcile} from './reconcile.mjs';
+import {priceEntries} from './prices.mjs';
 import {maxDraft,maxFile,failure,imagePath,shaPattern} from './publisher.mjs';
 
 // Bound request sizes even if the browser streams the body without Content-Length.
@@ -55,6 +56,15 @@ export function createAPI({backend,publisher,siteOrigin='https://vannriti.app'})
         const [stored,current]=await Promise.all([backend.draft(user),publisher.revision().then(ref=>publisher.read(ref))]);
         const draft=await reconcile(stored,current,ref=>publisher.read(ref));
         return json({account:{email:user.email,role:user.role}, current,draft,canPublish:Boolean(publisher.token)});
+      }
+      if(action==='prices') return json(await backend.prices());
+      if(action==='save-prices'){
+        if(typeof input.revision!=='string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(input.revision))
+          throw failure(400,'Refresh the price list and try again.');
+        let entries;
+        try { entries=priceEntries(input.entries); }
+        catch(error) { throw failure(400,error.message); }
+        return json(await backend.savePrices(input.revision,entries));
       }
       if(action==='history') return json({history:await publisher.history()});
       if(action==='restore'){

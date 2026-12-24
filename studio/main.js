@@ -1,5 +1,6 @@
 import {setup,api,isPreview,canGoogle,requestEmail,verifyCode,googleLogin,signOut} from './session.js';
 import * as UI from './ui.js';
+import {PriceEditor} from './pricing.js';
 import {btn,icon,tool,modalHead,when} from './ui.js';
 import {normalize,publicCatalog,cardFields,media,uploadPath,collectionHeading,postLink,stockFor,shopOrigin,orderable} from '../supabase/functions/studio/catalog.mjs';
 import {renderShop,shopStock,lookbook} from '../shop/view.mjs';
@@ -9,9 +10,9 @@ import {remember,clearImages,cropImage,generateCard,loadImage,src,pending} from 
 
 const $=(s,el=document)=>el.querySelector(s);
 const app=$('#app'),modal=$('#modal'),picker=$('#filePicker'),progress=$('#progress');
-const keys={overview:'Overview',collection:'Collection',inventory:'Stock & orders',edit:'Dress editor',reviews:'Customer reviews',review:'Review editor',media:'Media library',website:'Website',sizes:'Size guide',history:'Publish history',access:'Team access'};
+const keys={overview:'Overview',collection:'Collection',inventory:'Stock & orders',prices:'Prices',edit:'Dress editor',reviews:'Customer reviews',review:'Review editor',media:'Media library',website:'Website',sizes:'Size guide',history:'Publish history',access:'Team access'};
 const clone=structuredClone;
-let email='',state,place='overview',pos=0,team=[],history=[],fileTarget;
+let email='',state,place='overview',pos=0,team=[],history=[],fileTarget,pricing;
 let busy=false,dirty=false,toastTimeout,sessionState,deliveryCheck;
 const signatures=new Map();
 const cardKey=(look,handle)=>cardFields(look)+':'+look.type+':'+handle;
@@ -45,14 +46,14 @@ async function run(fn) {
     } else if(!state) login(sessionState==='unconfigured'?'unconfigured':'login',err.message);
     else {
       toast(err.message||'Something went wrong. Please try again.',true);
-      if(err.status===409) notice(err.message,true);
+      if(err.status===409 && !pricing) notice(err.message,true);
     }
   } finally { busy=false;progress.hidden=true;app.inert=false;modal.inert=false; }
 }
 function login(mode,error='') {
   sessionState=mode;
   signatures.clear();
-  team=[];history=[];fileTarget=null;deliveryCheck=null;
+  team=[];history=[];fileTarget=null;deliveryCheck=null;pricing=null;
   document.title='Vannriti Studio';
   app.innerHTML=UI.login({state:mode,error,email,google:canGoogle()});
   if(mode==='sent') {
@@ -61,6 +62,14 @@ function login(mode,error='') {
 }
 function sync() {
   if(!state || !$('.sync'))return;
+  $('[data-act=save]').hidden=$('[data-act=preview]').hidden=!!pricing;
+  const savePrices=$('[data-act=save-prices]');
+  savePrices.hidden=!pricing;
+  if(pricing){
+    savePrices.disabled=!pricing.dirty;
+    $('.sync').innerHTML=pricing.dirty?icon('edit')+'Unsaved prices':icon('lock')+'Studio only';
+    return;
+  }
   $('.sync').innerHTML=icon(dirty?'edit':'cloud')+(dirty?'Unsaved changes':state.at?'Draft saved':'Up to date');
   $('[data-act=save]').disabled=!dirty;
 }
@@ -125,11 +134,19 @@ matchMedia('(max-width:1060px)').addEventListener('change',()=>{
 async function route(name,index=0,keep=false) {
   if(!state || !keys[name])return;
   if(name==='access' && state.account.role!=='owner') return;
+  if(pricing?.dirty&&!confirm('Discard unsaved price changes? Your catalog draft will be kept.'))return;
   if($('.sidebar.open'))toggleMenu(false);
   const work=$('#workspace');
   const currentTop=window.scrollY;
+  let nextPrices;
+  if(name==='prices'){
+    working('Loading private prices…');
+    nextPrices=new PriceEditor(await api('prices'));
+  }
   if(name==='access'){ working('Loading the team…');team=(await api('team')).team; }
   if(name==='history'){ working('Loading publications…');history=(await api('history')).history; }
+  if(!state)return;
+  pricing=nextPrices;
   place=name;pos=index;
   const catalog=state.catalog;
   if(name==='website'){
@@ -138,11 +155,14 @@ async function route(name,index=0,keep=false) {
   const pages={
     overview:()=>UI.dashboard(state,src),collection:()=>UI.collection(catalog,src),edit:()=>UI.dress(catalog,index,src),
     inventory:()=>UI.inventory(catalog,src),
+    prices:()=>pricing.render(catalog,src),
     reviews:()=>UI.reviews(catalog,src),review:()=>UI.review(catalog,index,src),
     website:()=>UI.website(catalog),sizes:()=>UI.sizes(catalog),history:()=>UI.historyPage(history),
     access:()=>UI.access(team),media:()=>UI.library(catalog,src)
   };
   work.innerHTML=pages[name]();
+  pricing?.update(work);
+  $('.workspace').classList.toggle('viewing-prices',!!pricing);
   const pageTitle=name==='review'&&catalog.reviews[index]?.kind==='photo'?'Customer photo':keys[name];
   $('.crumb b').textContent=pageTitle;
   for(const button of document.querySelectorAll('[data-nav]')) {
@@ -155,6 +175,22 @@ async function route(name,index=0,keep=false) {
   sync();
 }
 function redraw() { return route(place,pos,true); }
+async function savePriceList() {
+  if(!pricing?.dirty)return;
+  const work=$('#workspace'),editor=pricing;
+  const body=editor.changes(work);
+  if(!body)return;
+  working('Saving private prices…');
+  const saved=await api('save-prices',body);
+  if(!state||pricing!==editor)return;
+  const top=scrollY;
+  pricing=new PriceEditor(saved);
+  work.innerHTML=pricing.render(state.catalog,src);
+  pricing.update(work);
+  sync();
+  scrollTo({top,behavior:'instant'});
+  toast('Prices saved privately for your Studio team.');
+}
 function fieldRef(path) {
   const parts=path.split('.'),prop=parts.pop();
   return {object:parts.reduce((obj,k)=>obj[k],state.catalog),prop};
@@ -176,6 +212,13 @@ function toggleStock(i,j,target) {
   changed();
 }
 function updateField(input) {
+  if(pricing && input.hasAttribute('data-price')){
+    // The field already displays the currency symbol. Pasted prices can include it too.
+    input.value=input.value.replace(/^\s*₹\s*(?=\d)/,'');
+    pricing.update($('#workspace'));
+    sync();
+    return;
+  }
   if(!input.dataset.field||!state)return;
   const {object,prop}=fieldRef(input.dataset.field);
   let value=input.type==='checkbox'?input.checked:input.value;
@@ -198,6 +241,9 @@ function updateField(input) {
   changed();
 }
 document.addEventListener('input',ev=>updateField(ev.target));
+document.addEventListener('change',ev=>{
+  if(pricing&&ev.target.hasAttribute('data-price'))pricing.tidy(ev.target);
+});
 function addLook() {
   const a=state.catalog.looks;
   if(a.length>=40)throw new Error('You can add up to 40 dresses.');
@@ -430,8 +476,8 @@ async function handle(action,target) {
     case 'google':working('Opening Google…');await googleLogin();break;
     case 'login':login('login');break;
     case 'signout':
-      if(dirty&&!confirm('Sign out without saving your changes?'))return;
-      dirty=false;clearImages();await signOut();break;
+      if((dirty||pricing?.dirty)&&!confirm('Sign out without saving your changes?'))return;
+      dirty=false;pricing=null;clearImages();await signOut();break;
     case 'page':await route(a);break;
     case 'menu':toggleMenu(!$('.sidebar.open'));break;
     case 'edit':case 'review':await route(key,Number(a));break;
@@ -449,6 +495,15 @@ async function handle(action,target) {
       break;
     }
     case 'stock':toggleStock(Number(a),Number(b),target);break;
+    case 'dress-prices':{
+      await route('prices');
+      const field=$('[data-price-row="'+a+'"] input');
+      field?.scrollIntoView({block:'center',behavior:'instant'});
+      field?.focus({preventScroll:true});
+      break;
+    }
+    case 'fill-prices':pricing.fill(target);pricing.update($('#workspace'));sync();break;
+    case 'save-prices':await savePriceList();break;
     case 'add-size':
       if(state.catalog.sizes.length>=20) throw new Error('You can add up to 20 sizes.');
       state.catalog.sizes.push(['','','','']);changed();await redraw();$('tbody tr:last-child input').focus();break;
@@ -525,9 +580,13 @@ document.addEventListener('submit',event=>{
 modal.addEventListener('close',()=>{if(!modal.open) modal.replaceChildren();});
 document.addEventListener('keydown',ev=>{
   if(ev.key==='Escape'&&$('.sidebar.open'))toggleMenu(false);
-  if((ev.ctrlKey||ev.metaKey)&&ev.key==='s'&&state&&!modal.open){ev.preventDefault();if(dirty)run(()=>save());}
+  if((ev.ctrlKey||ev.metaKey)&&ev.key==='s'&&state&&!modal.open){
+    ev.preventDefault();
+    if(pricing)run(savePriceList);
+    else if(dirty)run(()=>save());
+  }
 });
-window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(dirty||pricing?.dirty){event.preventDefault();event.returnValue='';}});
 run(async()=>{
   if(window.self!==window.top) throw new Error('Open Vannriti Studio directly in your browser.');
   const status=await setup(()=>{clearImages();state=null;dirty=false;modal.close();login('login');});

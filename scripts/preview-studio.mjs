@@ -14,12 +14,19 @@ const nonce=randomBytes(32).toString('hex'),images=new Map(),published=new Map()
 const user={id:randomUUID(),email:'studio@example.test',role:'owner'};
 const team=[{...user,enabled:true}];
 let draft=null,current;
+let prices={entries:[],revision:randomUUID(),at:null};
 const backend={
   async authorize(value) {
     if(value!=='Bearer '+nonce)throw failure(401,'Restart the preview.');
     return user;
   },
   async draft(){return draft;},
+  async prices(){return prices;},
+  async savePrices(revision,entries){
+    if(revision!==prices.revision)throw failure(409,'Another tab saved newer prices. Reload prices to review the latest list.');
+    prices={entries,revision:randomUUID(),at:new Date().toISOString()};
+    return prices;
+  },
   async store(_,key,bytes){images.set(key,bytes);},
   async image(_,key){if(!images.has(key))throw failure(404,'No image.');return images.get(key);},
   async save(_,{revision,ref,catalog}) {

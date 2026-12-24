@@ -4,6 +4,7 @@ const paths={
   home:'M3 4h7v7H3zM14 4h7v4h-7zM3 15h7v5H3zM14 12h7v8h-7z',
   dress:'M9 3c0 4 6 4 6 0l4 2-3 6 5 9c-5 2-13 2-18 0l5-9-3-6zM8 11h8',
   shop:'M5 8h14l1.5 13h-17ZM9 10V6a3 3 0 0 1 6 0v4',
+  price:'M3 4h9l9 9-8 8-10-10zM8.5 8A.5.5 0 1 1 7.5 8a.5.5 0 1 1 1 0',
   reviews:'M4 4h16v13h-9l-5 4v-4H4zM8 9h8m-8 4h5',
   photo:'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M16 8a1.4 1.4 0 1 0 .01 0',
   web:'M3 4h18v16H3zM3 9h18M10 9v11M6 6.5h.2',
@@ -34,7 +35,7 @@ const brand='<img class="brand" src="../assets/brand/wordmark.svg" alt="Vannriti
 export const btn=(act,text,symbol,cls='',attr='')=>`<button type="button" class="btn ${cls}" data-act="${e(act)}" ${attr}>${symbol?icon(symbol):''}${e(text)}</button>`;
 export const tool=(act,title,symbol,attr='')=>`<button type="button" class="tool" data-act="${e(act)}" title="${e(title)}" aria-label="${e(title)}" ${attr}>${icon(symbol)}</button>`;
 export const modalHead=title=>`<div class="modal-head"><h2 id="modalTitle">${e(title)}</h2>${tool('close','Close','close')}</div>`;
-const pages={overview:['home','Overview'],collection:['dress','Collection'],inventory:['shop','Stock & orders'],reviews:['reviews','Customer reviews'],media:['photo','Media library'],website:['web','Website'],sizes:['ruler','Size guide'],history:['history','Publish history'],access:['team','Team access']};
+const pages={overview:['home','Overview'],collection:['dress','Collection'],inventory:['shop','Stock & orders'],prices:['price','Prices'],reviews:['reviews','Customer reviews'],media:['photo','Media library'],website:['web','Website'],sizes:['ruler','Size guide'],history:['history','Publish history'],access:['team','Team access']};
 const carat=icon('arrow','carat');
 const link=(title,cls='')=>`<a href="../" class="${cls}" target="_blank" rel="noopener">${title}${icon('external')}</a>`;
 export const roles={owner:'Owner',editor:'Editor'};
@@ -91,7 +92,7 @@ export function shell(state,preview) {
         <div class="crumb"><span>Studio</span> <i>/</i> <b></b></div>
         <div class="sync" role="status"></div>
         ${link('Live site','live-link')}
-        <div class="actions">${btn('save','Save draft','cloud','compact')}${btn('preview','Preview','eye','compact primary')}</div>
+        <div class="actions">${btn('save','Save draft','cloud','compact')}${btn('preview','Preview','eye','compact primary')}${btn('save-prices','Save prices','lock','compact primary','hidden disabled')}</div>
       </header>
       <div class="banner" id="demo" ${preview?'':'hidden'}>Local preview · Publishing only changes this local copy</div>
       <div class="banner" id="notice" role="status" hidden></div>
@@ -177,7 +178,7 @@ export function inventory(catalog,url){
       <a class="text-original" target="_blank" rel="noopener noreferrer" href="${shopOrigin}/">shop.vannriti.app ${icon('external')}</a></div>
       <label class="order-toggle"><input type="checkbox" role="switch" aria-describedby="order-help" data-field="site.ordersOpen" ${s.ordersOpen?'checked':''}><span>Open orders</span></label>
     </section>
-    <div class="section-heading collection-head"><h2>Availability by size</h2>${navButton('sizes','Size guide')}</div>
+    <div class="section-heading collection-head stock-head"><h2>Availability by size</h2><div>${btn('page:prices','Prices','price','link-btn')}${navButton('sizes','Size guide')}</div></div>
     <div class="stock-list panel">${looks.map((l,i)=>`<section class="stock-row">
       <button class="piece-main" data-act="edit:${i}">${art(l,url,'mini')}<span><strong>${title(l)}</strong><small>${l.status==='live'?e(l.colour):pill(l.status)}</small></span></button>
       <div class="size-settings">${sizeOptions(catalog,i)}</div>
@@ -202,7 +203,7 @@ export function dress(catalog,i,url) {
     ${heading('Edit',l.name||'new dress','Changes stay private until you publish.',btn('page:collection','Done','check','primary'))}
     <div class="columns">
       <div class="column">
-      ${panel('Size availability',`<div class="size-settings">${sizeOptions(catalog,i)}</div><p class="hint">Tap a size to change its status.</p>`,navButton('inventory','All stock'))}
+      ${panel('Size availability',`<div class="size-settings">${sizeOptions(catalog,i)}</div><div class="price-shortcut"><p>Tap a size to change its status.</p>${btn('dress-prices:'+i,'Edit prices','price','link-btn')}</div>`,navButton('inventory','All stock'))}
       ${panel('Dress details',`<div class="form-grid">
         ${f('Dress name','name',{max:32})}
         ${select('Visibility',p+'status',l.status,{live:'Visible',hidden:'Hidden',soon:'Coming soon',sold:'Sold out'})}

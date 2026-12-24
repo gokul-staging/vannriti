@@ -82,6 +82,18 @@ export class Backend {
     if(removed!==true)throw failure(409,'Only revoked editors can be removed. Reopen Team access.');
     return this.team();
   }
+  async prices() {
+    const [row]=await this.rows('studio_prices?id=eq.1&select=entries,revision,saved_at');
+    if(!row)throw failure(503,'The price list is unavailable. Try again later.');
+    return {entries:row.entries,revision:row.revision,at:row.saved_at};
+  }
+  async savePrices(revision,entries) {
+    const [row]=await this.rows('studio_prices?id=eq.1&revision=eq.'+url(revision)+'&select=entries,revision,saved_at',{
+      method:'PATCH',json:{entries,revision:uuid(),saved_at:new Date().toISOString()},prefer:'return=representation'
+    });
+    if(!row)throw failure(409,'Another tab or teammate saved newer prices. Reload prices to review the latest list.');
+    return {entries:row.entries,revision:row.revision,at:row.saved_at};
+  }
   async draft(user) {
     const [row]=await this.rows('studio_drafts?user_id=eq.'+user.id+'&limit=1');
     return row ? {catalog:row.catalog, ref:row.source_ref, revision:row.revision, at:row.saved_at} : null;

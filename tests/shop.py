@@ -48,7 +48,7 @@ def sizing(page,name):
         page.set_viewport_size({'width':w,'height':850 if w<1000 else 940})
         page.wait_for_timeout(50)
         problems=page.evaluate("""() => [document.documentElement,...document.querySelectorAll(
-         'dialog[open],.selection,.size-options,.stock-row,.preview-bar,.product-copy,.sizes,.filter,.cta,.masthead'
+         'dialog[open],.selection,.size-options,.stock-row,.preview-bar,.product-copy,.sizes,.filter,.cta,.masthead,.price-row,.price-grid,.price-toolbar'
         )].filter(el=>el.clientWidth && el.scrollWidth>el.clientWidth+1).map(el=>[el.className,el.clientWidth,el.scrollWidth])""")
         assert not problems,(name,w,problems)
         if w in [390,1440]:
@@ -120,12 +120,71 @@ def run(b):
         client.wait_for_load_state('load')
     def click_size(size):
         el('.size[data-size="'+size+'"]').click()
+    def price(look,size):
+        return dom(f'input[data-price="{look}"][data-size="{size}"]')
     def close_piece():
         el('.product>.close').click()
         client.wait_for_function("location.hash===''")
     try:
         original=data('/catalog.json')
         start()
+        # The price list has its own version and save button. It must never
+        # become part of either the shop stock or the public catalog.
+        original_stock=data('/shop/stock.json')
+        navigation('prices')
+        dom('#price-count').filter(has_text='0 of 20').wait_for()
+        assert dom('[data-act=preview]').is_hidden() and dom('[data-act=save]').is_hidden()
+        assert dom('[data-act=save-prices]').is_disabled()
+        price('kumkum','M').fill('10.999')
+        act('save-prices')
+        assert price('kumkum','M').get_attribute('aria-invalid')=='true'
+        price('kumkum','M').fill('₹1,249.50')
+        dom('[data-price-row="1"] .fill-prices').click()
+        assert price('kumkum','M').input_value()=='1249.50'
+        assert price('kumkum','XL').input_value()=='1249.50'
+        assert price('manjal','XL').input_value()==''
+        price('kumkum','XS').fill('999')
+        price('panithuli','M').fill('789')
+        price('manjal','XL').fill('795.5')
+        price('aazhi','S').fill('899')
+        axe(admin,'private prices')
+        sizing(admin,'studio-prices')
+        act('save-prices')
+        dom('[data-act=save-prices][disabled]').wait_for()
+        assert price('manjal','XL').input_value()=='795.50'
+        assert data('/catalog.json')==original and data('/shop/stock.json')==original_stock
+        start()
+        dom('.stock-head [data-act="page:prices"]').click()
+        assert price('kumkum','M').input_value()=='1249.50'
+        assert price('kumkum','XS').input_value()=='999'
+        assert price('panithuli','M').input_value()=='789'
+        price('kumkum','XS').fill('')
+        admin.keyboard.press('Control+s')
+        dom('[data-act=save-prices][disabled]').wait_for()
+        navigation('collection')
+        act('move:looks:1:-1')
+        act('edit:0')
+        act('dress-prices:0')
+        assert dom('input[data-price]').first.get_attribute('data-price')=='kumkum'
+        assert price('kumkum','XS').input_value()==''
+        assert price('kumkum','M').input_value()=='1249.50'
+        navigation('sizes')
+        field('sizes.2.0').fill('MED')
+        navigation('prices')
+        assert price('kumkum','MED').input_value()==''
+        price('aazhi','XS').fill('850')
+        act('save-prices')
+        dom('[data-act=save-prices][disabled]').wait_for()
+        navigation('inventory')
+        assert dom('.sync').inner_text()=='Unsaved changes'
+        # Reset only the in-memory unsaved catalog; private prices survive.
+        start()
+        navigation('prices')
+        assert price('kumkum','M').input_value()=='1249.50'
+        assert price('aazhi','XS').input_value()=='850'
+        navigation('inventory')
+        assert dom('[data-act=save]').is_disabled()
+        print('Private prices, fill, currency validation, separate saves, dress order and exact size labels passed.',flush=True)
         # Use only isolated localhost publications, even if tests run after launch.
         if field('site.ordersOpen').is_checked():
             field('site.ordersOpen').uncheck()
@@ -194,6 +253,10 @@ def run(b):
         dom('.tiles').first.wait_for()
         dom('#notice').filter(has_text='has been updated').wait_for()
         assert [x['sizes'] for x in data('/shop/stock.json')['items']]==[['XS','M','L'],['S','M','L']]
+        assert '1249.50' not in json.dumps(data('/catalog.json')) and '124950' not in json.dumps(data('/shop/stock.json'))
+        navigation('prices')
+        assert price('kumkum','M').input_value()=='1249.50'
+        navigation('overview')
         print('Studio inventory, per-dress control, save/reopen, private simulation and publication passed.',flush=True)
 
         client.goto(base+'/')
@@ -273,6 +336,7 @@ def run(b):
         sizing(client,'shop-selection')
         axe(client,'product')
         success=client.evaluate('window.copied')
+        assert '1249' not in success and '₹' not in success
         assert el('.message').is_hidden() and not opened
         for part in ['Hi Vannriti! ❤️','🌸 Collection: Kumkum','📏 Size: M','🎨 Colour: Deep red','🛍️ Quantity: 2','availability and pricing?']:
             assert part in success,part
