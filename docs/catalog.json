@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "site": {
+    "finder": true,
+    "announcement": "Online shopping coming soon",
+    "origin": "Made in Madurai",
+    "headline": "Bringing out the",
+    "headlineEm": "colours in you!",
+    "intro": "Soft cotton, Indian prints and easy silhouettes.\nIndo-Western everyday wear in limited drops.",
+    "collectionTitle": "Four colours,",
+    "collectionEm": "four stories.",
+    "story": "Our name brings together vannam, colour, and riti, tradition. Vannriti began in Madurai with a few moodboards, a lot of “what ifs” and a love of cotton.",
+    "storyEnd": "We design each piece, check it and pack it ourselves. From the first blue blooms of Panithuli to the sunshine yellow of Manjal, every colour has a story.",
+    "online": "Online shopping",
+    "onlineEm": "coming soon.",
+    "onlineNote": "Follow us on Instagram for new prints, limited drops and the opening of our online shop.",
+    "instagram": "vannriti",
+    "shipping": "We ship across India. We don’t offer cash on delivery or accept returns. Please check the size guide before choosing a piece.",
+    "measurements": "Measure around the fullest part of your bust and hips, and the narrowest part of your waist. Keep the tape level.",
+    "fullLabel": "Full sleeves",
+    "fullDetail": "Side-tie kurti",
+    "sleevelessLabel": "Sleeveless",
+    "sleevelessDetail": "Mandarin collar"
+  },
+  "sizes": [
+    [
+      "XS",
+      "32–34",
+      "30–32",
+      "34–36"
+    ],
+    [
+      "S",
+      "34–36",
+      "32–34",
+      "36–38"
+    ],
+    [
+      "M",
+      "36–38",
+      "34–36",
+      "38–40"
+    ],
+    [
+      "L",
+      "38–40",
+      "36–38",
+      "40–42"
+    ],
+    [
+      "XL",
+      "40–42",
+      "38–40",
+      "42–44"
+    ]
+  ],
+  "looks": [
+    {
+      "id": "panithuli",
+      "name": "Panithuli",
+      "status": "live",
+      "type": "Short kurti",
+      "cut": "full",
+      "colour": "Ivory & blue",
+      "tone": "teal",
+      "description": "It all began with a little blue. Our first kurti pairs big, watercolour blooms with a soft ivory base and ties that lace up at the sides.",
+      "features": [
+        "Sweetheart neckline",
+        "Full sleeves",
+        "Adjustable side ties"
+      ],
+      "instagram": "https://www.instagram.com/p/DezjMLdmY7y/",
+      "photo": "assets/looks/panithuli.webp",
+      "photoAlt": "Panithuli with lace-up sides and blue flowers by a window",
+      "detail": "assets/looks/panithuli-print.webp",
+      "detailAlt": "Deep blue leaves and turquoise blooms on ivory cotton",
+      "extra": [],
+      "card": "assets/cards/panithuli.jpg"
+    },
+    {
+      "id": "kumkum",
+      "name": "Kumkum",
+      "status": "live",
+      "type": "Short kurti",
+      "cut": "full",
+      "colour": "Deep red",
+      "tone": "red",
+      "description": "The red of Amma’s sarees and the bangles we grew up admiring. We brought those memories to a little floral kurti that goes with your favourite jeans.",
+      "features": [
+        "Sweetheart neckline",
+        "Full sleeves",
+        "Adjustable side ties"
+      ],
+      "instagram": "https://www.instagram.com/p/De_-RHqmdT0/",
+      "photo": "assets/looks/kumkum.webp",
+      "photoAlt": "Kumkum, a long-sleeved red floral kurti, beside the water at sunset",
+      "detail": "assets/looks/kumkum-print.webp",
+      "detailAlt": "Close-up of the small flowers on Kumkum’s deep red cotton",
+      "extra": [],
+      "card": "assets/cards/kumkum.jpg"
+    },
+    {
+      "id": "aazhi",
+      "name": "Aazhi",
+      "status": "live",
+      "type": "Sleeveless top",
+      "cut": "sleeveless",
+      "colour": "Ocean blue",
+      "tone": "ocean",
+      "description": "A little of the sea, in cotton. Pale flowers open against a deep blue ground. We love Aazhi with white trousers and a pair of flats.",
+      "features": [
+        "Mandarin collar",
+        "Covered buttons",
+        "Front and side slits"
+      ],
+      "instagram": "https://www.instagram.com/p/Df7VEbUmT9m/",
+      "photo": "assets/looks/aazhi.webp",
+      "photoAlt": "Aazhi in ocean blue with pale floral motifs, paired with white trousers",
+      "detail": "assets/looks/aazhi-collar.webp",
+      "detailAlt": "Aazhi’s mandarin collar, floral cotton and fabric-covered buttons",
+      "extra": [],
+      "card": "assets/cards/aazhi.jpg"
+    },
+    {
+      "id": "manjal",
+      "name": "Manjal",
+      "status": "live",
+      "type": "Sleeveless top",
+      "cut": "sleeveless",
+      "colour": "Turmeric",
+      "tone": "gold",
+      "description": "Warm turmeric yellow, scattered with tiny flowers. Manjal is the one we reach for with a paperback in hand and a whole afternoon to spare.",
+      "features": [
+        "Mandarin collar",
+        "Sleeveless cut",
+        "Front and side slits"
+      ],
+      "instagram": "https://www.instagram.com/p/DgIJXGLJPK1/",
+      "photo": "assets/looks/manjal.webp",
+      "photoAlt": "Reading under the trees in a golden yellow Manjal top with blue jeans",
+      "detail": "assets/looks/manjal-detail.webp",
+      "detailAlt": "Navy and rose flowers on golden yellow cotton, laid over the blue Aazhi print",
+      "extra": [],
+      "card": "assets/cards/manjal.jpg"
+    }
+  ],
+  "reviews": []
+}

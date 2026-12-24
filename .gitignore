@@ -13,3 +13,10 @@ node_modules/
 __pycache__/
 .DS_Store
 /previews/
+/supabase/.temp/
+/supabase/.branches/
+/.studio-local/
+*.local.json
+*.secret
+*.pem
+*.key

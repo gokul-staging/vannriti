@@ -201,7 +201,7 @@ h1 em { font-weight: 500; letter-spacing: -.049em; font-size: 1.065em }
 .swatches a { display: flex; gap: 13px; align-items: center; font-weight: 500; font-size: 15px; min-height: 44px; position: relative }
 .swatches span {
   width: 37px; height: 37px; display: block; border-radius: 50%;
-  background: var(--tint) url("assets/looks/fabrics.webp") var(--swatch)/560% auto;
+  background: var(--tint) var(--fabric,url("assets/looks/fabrics.webp")) var(--swatch)/var(--fabric-size,560% auto);
   outline: 1.5px solid transparent; outline-offset: 4px;
   transition: outline-color .35s, transform .35s var(--ease);
 }
@@ -621,6 +621,57 @@ thead th { font-size: .87em; background: #fae9d7; text-transform: uppercase; let
   .finder-step .eyebrow { align-self: end }
   .result-actions { flex-direction: column; margin: 0; gap: 4px }
   .restart { align-self: start; margin: 0 }
+}
+/* Studio publishes real photos already framed by the editor. */
+.cropped-model, #featured .model.cropped-model {
+  --x: 50%; --y: 50%; --fit: 50%; --scale: 1;
+}
+.cropped-fabric { --detail-scale: 1; --detail-x: 50%; --detail-y: 50% }
+.photo-controls:has(.next[hidden]) { justify-content: center }
+.swatches { overflow-x: auto; justify-content: safe center; scrollbar-width: thin; scroll-padding-inline: 6px }
+.swatches a { flex-shrink: 0; min-width: max-content }
+.swatches a:first-child { margin-left: 8px }
+.swatches a:last-child { margin-right: 8px }
+.swatches a:focus-visible { outline-offset: 0 }
+.swatches:has(a:nth-child(6)) { gap: clamp(20px,3vw,52px) }
+.welcome, .look-copy, .choices strong, .choices small, .look-name, .gallery-top h2,
+.announcement, .story-copy, .collection-intro, .online, .panel, .review-strip figure { min-width: 0; overflow-wrap: anywhere }
+.welcome h1 { white-space: normal }
+.choices { row-gap: 24px }
+.online .button { max-width: 100%; white-space: normal }
+.online .button .icon { flex: none }
+.features li::before { flex: none }
+.look.long-name h3 { font-size: clamp(43px,5vw,76px) }
+.availability { display: inline-block; margin-bottom: 16px; font-size: 13px; font-weight: 600; color: var(--accent); border: 1px solid; padding: 3px 12px; border-radius: 20px }
+.launch-copy { max-width: min(88%,780px); margin: auto }
+.choices:not(:has(button:not([hidden]) ~ button:not([hidden]))) { grid-template-columns: 48%; justify-content: center }
+.reviews { text-align: center; padding: clamp(60px,6vw,110px) 0 60px; background: #faeadd }
+.reviews h2 { font-size: clamp(48px,6vw,86px) }
+.review-strip {
+  display: flex; justify-content: safe center; gap: 24px; align-items: start; padding: 18px 16px;
+  margin: 28px auto 0; width: min(100%,1190px); overflow-x: auto;
+  scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: #c8947c transparent;
+}
+.review-strip figure {
+  width: min(78vw,365px); flex: none; padding: 12px; background: #fffcf6;
+  box-shadow: 0 6px 15px #4c241010; scroll-snap-align: center;
+}
+.review-strip a { display: block; position: relative; background: #f6efe5; cursor: zoom-in }
+.review-strip img { width: 100%; height: min(77vw,324px); object-fit: contain }
+.review-strip .icon { position: absolute; bottom: 10px; right: 10px; width: 36px; height: 36px; color: white; background: #2911039c; padding: 9px; border-radius: 50% }
+.review-strip figcaption { font: 600 25px/1.2 var(--serif); color: var(--rust); padding: 20px 0 8px }
+.review-strip details { font-size: 14px; margin-bottom: 7px; overflow-wrap: anywhere }
+.review-strip summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px }
+.review-strip details p { margin: 10px 8px; text-align: left; white-space: pre-wrap }
+.review-controls { margin: 16px auto 0; display: flex; justify-content: center; gap: 14px; color: var(--rust) }
+.review-viewer { background: var(--milk); padding: 52px 12px 12px; border-radius: 8px }
+.review-viewer .close { position: absolute; right: 4px; top: 4px; color: var(--rust); border: 0 }
+.review-viewer img { max-width: min(92vw - 22px, 1000px); max-height: calc(100dvh - 102px) }
+@media (max-width: 760px) {
+  .swatches a:first-child, .swatches a:last-child { margin: 0 }
+  .swatches:has(a:nth-child(5)) { gap: 3vw }
+  .swatches a { flex: 1 0 auto; width: auto; min-width: 65px; max-width: none; padding-inline: 4px; white-space: nowrap }
+  .gallery-top { overflow-wrap: anywhere }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important }

@@ -38,12 +38,14 @@ const models = all('.portrait .model');
 const names = looks.map(look => $('h3', look).textContent);
 let selected = 0;
 const slides = [$('#featured img')];
+if (looks.length === 1) all('.photo-controls .round').forEach(button => button.hidden = true);
 
 function showLook(index) {
   selected = wrap(index, looks.length);
   if (!slides[selected]) {
     const image = models[selected].cloneNode();
-    image.classList.add(looks[selected].id);
+    image.classList.add(...looks[selected].classList);
+    image.classList.remove('look', 'active', 'in-view');
     image.loading = 'eager';
     image.alt = '';
     featured.append(image);
@@ -118,7 +120,7 @@ const finderBack = $('.finder-back');
 const finderSteps = all('.finder-step');
 const printChoices = all('[data-print]');
 function setCard(link, look) {
-  link.href = 'assets/cards/' + look.id + '.jpg';
+  link.href = look.dataset.card;
   link.download = 'Vannriti-' + $('h3', look).textContent + '.jpg';
 }
 function findStep(name) {
@@ -129,7 +131,7 @@ function findStep(name) {
   finder.scrollTop = 0;
   $('.finder-step:not([hidden]) h2', finder).focus({preventScroll: true});
 }
-findButton.hidden = false;
+findButton.hidden = finder.hasAttribute('data-disabled');
 findButton.onclick = $('.restart').onclick = () => findStep('cut');
 all('[data-options]').forEach(button => {
   button.onclick = () => {
@@ -138,7 +140,7 @@ all('[data-options]').forEach(button => {
       choice.hidden = !choices.includes(choice.dataset.print);
       const sample = $('.sample', choice);
       if (choice.hidden || sample.childElementCount) continue;
-      const source = portraits.find(figure => figure.classList.contains(choice.dataset.print));
+      const source = portraits[looks.findIndex(look => look.id === choice.dataset.print)];
       const image = $('.detail img', source).cloneNode();
       image.alt = '';
       image.loading = 'eager';
@@ -165,6 +167,7 @@ matchLink.onclick = event => {
   if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) finder.close();
 };
 function followFinderLink() {
+  if (findButton.hidden) return;
   if (location.hash === '#' + finder.id) findStep('cut');
   else if (finder.open) finder.close();
 }
@@ -174,6 +177,7 @@ window.addEventListener('hashchange', followFinderLink);
 const gallery = $('.gallery');
 const frame = $('.gallery-frame');
 const photos = portraits.flatMap(figure => all('a', figure));
+const photoLooks = photos.map(link => portraits.indexOf(link.closest('.portraits')));
 const shareStatus = $('.share-status');
 const shareUrl = $('.share-url');
 const shareLook = $('.share-look');
@@ -187,7 +191,7 @@ function resetShare() {
 gallery.addEventListener('close', resetShare);
 shareLook.onclick = async () => {
   resetShare();
-  const index = Math.floor(photoIndex / 2);
+  const index = photoLooks[photoIndex];
   const url = new URL('#' + looks[index].id, $('link[rel="canonical"]').href).href;
   if (navigator.share) {
     try {
@@ -214,21 +218,24 @@ function setZoom(enabled) {
 }
 function showPhoto(index) {
   photoIndex = wrap(index, photos.length);
-  const i = Math.floor(photoIndex / 2);
-  const detail = photoIndex % 2 === 1;
+  const i = photoLooks[photoIndex];
+  const detail = photos[photoIndex].classList.contains('detail');
+  const extra = photos[photoIndex].classList.contains('extra-photo');
   const original = $('img', photos[photoIndex]);
   const image = new Image();
   image.src = photos[photoIndex].href;
-  image.alt = original.alt;
+  image.alt = original?.alt || photos[photoIndex].dataset.alt;
   setZoom(false);
   frame.disabled = detail;
   if (detail) frame.setAttribute('aria-label', original.alt);
   frame.className = 'gallery-frame ' + looks[i].id + (detail ? ' closeup' : '');
+  frame.classList.toggle('cropped-fabric', looks[i].classList.contains('cropped-fabric'));
+  frame.classList.toggle('cropped-model', extra || looks[i].classList.contains('cropped-model'));
   frame.replaceChildren(image);
   $('#gallery-title').textContent = names[i];
   resetShare();
   setCard($('.save-card', gallery), looks[i]);
-  $('.gallery-label').textContent = count(photoIndex + 1) + ' / ' + count(photos.length) + (detail ? '  ·  Up close' : '  ·  On model');
+  $('.gallery-label').textContent = count(photoIndex + 1) + ' / ' + count(photos.length) + (detail ? '  ·  Up close' : extra ? '  ·  Gallery' : '  ·  On model');
 }
 function viewPhoto(event, index) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -243,7 +250,7 @@ photos.forEach((link, i) => {
 all('.open-look').forEach((link, i) => {
   link.setAttribute('aria-haspopup', 'dialog');
   link.setAttribute('aria-label', 'View ' + names[i] + ' photos');
-  link.addEventListener('click', event => viewPhoto(event, i * 2));
+  link.addEventListener('click', event => viewPhoto(event, photoLooks.indexOf(i)));
 });
 frame.onclick = () => setZoom(frame.getAttribute('aria-pressed') !== 'true');
 $('.prev', gallery).onclick = () => showPhoto(photoIndex - 1);
@@ -285,6 +292,30 @@ function controls(region, surface, step) {
 controls($('.showcase'), $('.portal-window'), delta => showLook(selected + delta));
 controls(gallery, $('.gallery-stage'), delta => showPhoto(photoIndex + delta));
 
+const reviews = $('.review-strip');
+if (reviews) {
+  const viewer = $('.review-viewer');
+  all('a', reviews).forEach(link => link.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey) return;
+    event.preventDefault();
+    const image = $('img', link).cloneNode();
+    image.loading = 'eager';
+    $('div', viewer).replaceChildren(image);
+    openPanel(viewer);
+  }));
+  all('.review-controls button').forEach((button, i) => {
+    button.onclick = () => {
+      const direction = i === 0 ? -1 : 1;
+      const max = reviews.scrollWidth - reviews.clientWidth;
+      const step = $('figure', reviews).offsetWidth + 24;
+      let next = reviews.scrollLeft + direction * step;
+      if (i === 0 && reviews.scrollLeft < 2) next = max;
+      if (i === 1 && reviews.scrollLeft >= max - 2) next = 0;
+      reviews.scrollTo({left: next, behavior: motion.matches ? 'smooth' : 'instant'});
+    };
+  });
+}
+
 // Above tablet size, one stack of real photos stays in view beside the copy.
 // Short viewports and phones keep each image in its own article.
 const book = $('#collection');
@@ -312,6 +343,11 @@ function highlight(index) {
     if (active) swatches[i].setAttribute('aria-current', 'true');
     else swatches[i].removeAttribute('aria-current');
   });
+  const tab = swatches[index];
+  if (tabs.scrollWidth > tabs.clientWidth && (tab.offsetLeft < tabs.scrollLeft ||
+    tab.offsetLeft + tab.offsetWidth > tabs.scrollLeft + tabs.clientWidth)) {
+    tabs.scrollLeft = tab.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2;
+  }
 }
 
 function updatePosition() {
@@ -372,7 +408,9 @@ function layout() {
       figure.style.zIndex = looks.length - i;
     } else {
       looks[i].prepend(figure);
-      figure.removeAttribute('style');
+      for (const prop of ['z-index','--inset-drift','--sheet-x','--sheet-y','--tilt','--visibility']) {
+        figure.style.removeProperty(prop);
+      }
     }
   });
   reveals?.disconnect();

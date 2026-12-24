@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#faf5eb">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; frame-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' blob: https://*.supabase.co; form-action 'self'">
+  <title>Vannriti Studio</title>
+  <link rel="icon" href="../assets/brand/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="studio.css?v=1">
+  <script type="module" src="studio.js?v=1"></script>
+</head>
+<body>
+  <div id="app">
+    <main class="splash"><img src="../assets/brand/wordmark.svg" alt="Vannriti" width="204" height="36">
+      <p role="status">Opening the studio…</p>
+      <noscript>Enable JavaScript to sign in to the studio.</noscript>
+    </main>
+  </div>
+  <input type="file" id="filePicker" accept="image/jpeg,image/webp,image/png" hidden>
+  <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+  <div class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="progress" role="status" hidden><span></span><strong>Saving…</strong></div>
+</body>
+</html>

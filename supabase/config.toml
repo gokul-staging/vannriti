@@ -1,0 +1,17 @@
+project_id = "vannriti"
+
+[auth]
+site_url = "https://vannriti.app/admin/"
+additional_redirect_urls = ["https://vannriti.app/admin/"]
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_confirmations = true
+otp_expiry = 900
+otp_length = 8
+
+[functions.studio]
+enabled = true
+# Modern signing keys are verified through Supabase Auth /user on every request.
+verify_jwt = false
+entrypoint = "./functions/studio/index.ts"

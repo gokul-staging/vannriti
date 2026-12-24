@@ -1,0 +1,435 @@
+import {setup,api,isPreview,canGoogle,requestEmail,verifyCode,googleLogin,signOut} from './session.js';
+import * as UI from './ui.js';
+import {btn,icon,tool,modalHead,when} from './ui.js';
+import {normalize,publicCatalog,cardFields,escape as e,media,uploadPath} from '../supabase/functions/studio/catalog.mjs';
+import {renderSite} from '../supabase/functions/studio/render.mjs';
+import {remember,clearImages,cropImage,generateCard,src,pending} from './images.js';
+
+const $=(s,el=document)=>el.querySelector(s);
+const app=$('#app'),modal=$('#modal'),picker=$('#filePicker'),progress=$('#progress');
+const keys={overview:'Overview',collection:'Collection',edit:'Dress editor',reviews:'Customer reviews',review:'Review editor',media:'Media library',website:'Website',sizes:'Size guide',history:'Publish history',access:'Team access'};
+const clone=structuredClone;
+let email='',state,place='overview',pos=0,team=[],history=[],fileTarget;
+let busy=false,dirty=false,toastTimeout,sessionState,deliveryCheck;
+const signatures=new Map();
+const cardKey=(look,handle)=>cardFields(look)+':'+look.type+':'+handle;
+const saveSignature=(l,handle)=>{ if(l.card) signatures.set(l.card,cardKey(l,handle)); };
+function notice(text,bad=false) {
+  const bar=$('#notice');
+  if (!bar) return;
+  bar.textContent=text;bar.hidden=!text;bar.classList.toggle('warning',bad);
+}
+function toast(message,bad=false) {
+  clearTimeout(toastTimeout);
+  const box=$('.toast');
+  box.hidden=false;box.classList.toggle('bad',bad);box.textContent=message;
+  toastTimeout=setTimeout(()=>box.hidden=true,bad?8000:3800);
+}
+function working(message) {
+  $('strong',progress).textContent=message;
+  progress.hidden=false;
+  app.inert=true;
+  if(modal.open) modal.inert=true;
+}
+async function run(fn) {
+  if(busy)return;
+  busy=true;
+  try { await fn(); }
+  catch(err) {
+    if(modal.open) modal.close();
+    if ([401,403].includes(err.status) && !state) login('denied',err.message);
+    else if(err.status===401 || (err.status===403 && err.message.includes('studio access'))) {
+      clearImages();state=null;dirty=false;login('denied',err.message);
+    } else if(!state) login(sessionState==='unconfigured'?'unconfigured':'login',err.message);
+    else {
+      toast(err.message||'Something went wrong. Please try again.',true);
+      if(err.status===409) notice(err.message,true);
+    }
+  } finally { busy=false;progress.hidden=true;app.inert=false;modal.inert=false; }
+}
+function login(mode,error='') {
+  sessionState=mode;
+  app.innerHTML=UI.login({state:mode,error,email,google:canGoogle()});
+  if(mode==='sent') {
+    $('.login-form p').insertAdjacentHTML('afterend',`<details><summary>Have an email code?</summary><form id="verifyCode"><label>One-time code<input name="token" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6,10}" required></label><button class="btn primary full">Confirm</button></form></details>`);
+  }
+}
+function sync() {
+  if(!state || !$('.sync'))return;
+  $('.sync').innerHTML=icon(dirty?'edit':'cloud')+(dirty?'Unsaved changes':state.at?'Draft saved':'Up to date');
+  $('[data-act=save]').disabled=!dirty;
+}
+function changed() { dirty=true;sync(); }
+function prepareDraft(catalog,ref,rev,at) {
+  state.catalog=clone(catalog);state.ref=ref;state.revision=rev;state.at=at;
+  for (const l of catalog.looks) saveSignature(l,catalog.site.instagram);
+  dirty=false;
+}
+async function loadPrivateImages() {
+  const live=new Set(media(state.current.catalog));
+  const stale=media(state.catalog).filter(p=>uploadPath.test(p) && !live.has(p));
+  for(const path of stale) {
+    if(src(path).startsWith('blob:')) continue;
+    try { remember(path,await api('image',{path})); }
+    catch(err) {
+      if(err.status!==404) throw err;
+      // Older Git versions still reference their immutable published images.
+      const res=await fetch('../'+path);
+      if(!res.ok) throw new Error('A draft image is missing. Re-upload it before publishing.');
+      remember(path,await res.blob());
+    }
+  }
+}
+async function open() {
+  working('Opening your collection…');
+  const result=await api('open');
+  state=result;
+  const {draft,current}=state;
+  const data=draft||current;
+  prepareDraft(data.catalog,data.ref,draft?.revision||null,draft?.at);
+  if(draft) {
+    // Content-only saves on the primary branch can change its SHA. Only
+    // rebase automatically when the published catalog itself has not changed.
+    if (data.ref!==current.ref && JSON.stringify(publicCatalog(normalize(data.catalog,{draft:true})))===JSON.stringify(current.catalog)) {
+      state.ref=current.ref;
+    }
+    for (const l of current.catalog.looks) saveSignature(l,current.catalog.site.instagram);
+    // A saved draft may still be waiting for card generation.
+    for (const l of state.catalog.looks) {
+      if (l.card && !current.catalog.looks.some(x=>x.card===l.card)) signatures.delete(l.card);
+    }
+  }
+  app.innerHTML=UI.shell(state,isPreview());
+  await loadPrivateImages();
+  if(state.ref!==current.ref) notice('A newer version was published. Your private draft is safe. Review the difference before publishing.',true);
+  else if(!state.canPublish) notice('The publishing token is missing. You can still edit and save drafts.',true);
+  else if(draft) notice('Your private draft was saved '+when(draft.at)+'.');
+  await route('overview');
+  sync();
+}
+function toggleMenu(open) {
+  const menu=$('.sidebar');
+  if(!menu)return;
+  menu.classList.toggle('open',open);
+  $('.hamburger').setAttribute('aria-expanded',String(open));
+  $('.shade').hidden=!open;
+  $('.workspace').inert=open;
+  if(open) $('[data-nav][aria-current]',menu)?.focus();
+  else $('.hamburger').focus({preventScroll:true});
+}
+matchMedia('(max-width:1060px)').addEventListener('change',()=>{
+  if($('.sidebar.open')) toggleMenu(false);
+});
+async function route(name,index=0,keep=false) {
+  if(!state || !keys[name])return;
+  if(name==='access' && state.account.role!=='owner') return;
+  if($('.sidebar.open'))toggleMenu(false);
+  const work=$('#workspace');
+  const currentTop=window.scrollY;
+  if(name==='access'){ working('Loading the team…');team=(await api('team')).team; }
+  if(name==='history'){ working('Loading publications…');history=(await api('history')).history; }
+  place=name;pos=index;
+  const catalog=state.catalog;
+  const pages={
+    overview:()=>UI.dashboard(state,src),collection:()=>UI.collection(catalog,src),edit:()=>UI.dress(catalog,index,src),
+    reviews:()=>UI.reviews(catalog,src),review:()=>UI.review(catalog,index,src),
+    website:()=>UI.website(catalog),sizes:()=>UI.sizes(catalog),history:()=>UI.historyPage(history),
+    access:()=>UI.access(team),media:()=>UI.library(catalog,src)
+  };
+  work.innerHTML=pages[name]();
+  $('.crumb b').textContent=keys[name];
+  for(const button of document.querySelectorAll('[data-nav]')) {
+    if(button.dataset.nav===({edit:'collection',review:'reviews'}[name]||name))button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
+  document.title=keys[name]+' · Vannriti Studio';
+  if(!keep) work.focus({preventScroll:true});
+  scrollTo({top:keep?currentTop:0,behavior:'instant'});
+  sync();
+}
+function redraw() { return route(place,pos,true); }
+function fieldRef(path) {
+  const parts=path.split('.'),prop=parts.pop();
+  return {object:parts.reduce((obj,k)=>obj[k],state.catalog),prop};
+}
+function updateField(input) {
+  if(!input.dataset.field||!state)return;
+  const {object,prop}=fieldRef(input.dataset.field);
+  let value=input.type==='checkbox'?input.checked:input.value;
+  if(prop==='features') value=value.split('\n');
+  if(prop==='instagram') value=value.trim().replace(/^@/,'').split('?')[0];
+  object[prop]=value;
+  if(prop==='status') {
+    const feature=$('[data-act^="feature:"]');if(feature)feature.disabled=value==='hidden';
+  }
+  changed();
+}
+document.addEventListener('input',ev=>updateField(ev.target));
+function addLook() {
+  const a=state.catalog.looks;
+  if(a.length>=40)throw new Error('You can add up to 40 dresses.');
+  a.push({id:'look-'+crypto.randomUUID().slice(0,12),name:'',status:'live',type:'Short kurti',cut:'full',tone:'rose',colour:'',
+    description:'',features:[],instagram:'',photo:'',photoAlt:'',detail:'',detailAlt:'',extra:[],card:''});
+  changed();
+  return route('edit',a.length-1);
+}
+function addReview() {
+  const a=state.catalog.reviews;
+  if(a.length>=60) throw new Error('You can add up to 60 reviews.');
+  a.push({id:'review-'+crypto.randomUUID(),text:'',label:'',look:'',confirmed:false,visible:false,image:''});
+  changed();
+  return route('review',a.length-1);
+}
+function move(group,from,to) {
+  const list=state.catalog[group];
+  if(from===to || to<0 || to>=list.length)return;
+  list.splice(to,0,...list.splice(from,1));
+  changed();
+  if(place==='edit')pos=to;
+  return redraw();
+}
+async function remove(group,index) {
+  const catalog=state.catalog;
+  if(group==='sizes'&&catalog.sizes.length===1) return;
+  const name={looks:'dress',sizes:'size',reviews:'review'}[group];
+  if(!confirm('Remove this '+name+' from the draft? The live site only changes after publishing.'))return;
+  const [removed]=catalog[group].splice(index,1);
+  if(group==='looks') for(const r of catalog.reviews.filter(r=>r.look===removed.id)) {r.look='';r.visible=false;}
+  changed();await route(group==='looks'?'collection':group);
+}
+async function crop(file,path,mode) {
+  if(!file)return;
+  await cropImage(file,mode,modal,key=>{
+    if(mode==='extra'){
+      const [,i,,j]=path.split('.');
+      const old=state.catalog.looks[i].extra[j];
+      state.catalog.looks[i].extra[j]={src:key,alt:old?.alt||''};
+    } else {
+      const {object,prop}=fieldRef(path);
+      object[prop]=key;
+      if (mode==='review'){object.confirmed=false;object.visible=false;}
+    }
+    changed();redraw();
+    toast('Image prepared. Save your draft or preview to publish.');
+  });
+}
+picker.onchange=()=> {
+  const file=picker.files[0];picker.value='';
+  if(file && fileTarget)run(()=>crop(file,...fileTarget));
+};
+let dragging;
+document.addEventListener('dragstart',ev=>{
+  const item=ev.target.closest('[data-drag]');
+  if(!item)return;
+  dragging=Number(item.dataset.drag);
+  ev.dataTransfer.setData('text/plain',String(dragging));ev.dataTransfer.effectAllowed='move';
+});
+document.addEventListener('dragover',ev=>{
+  if(ev.target.closest('[data-drop],[data-drag]'))ev.preventDefault();
+});
+document.addEventListener('dragend',()=>dragging=undefined);
+document.addEventListener('drop',ev=>{
+  const box=ev.target.closest('[data-drop]'),piece=ev.target.closest('[data-drag]');
+  if(ev.dataTransfer.files.length || box || piece) ev.preventDefault();
+  if(box&&ev.dataTransfer.files[0]) run(()=>crop(ev.dataTransfer.files[0],box.dataset.drop,box.dataset.mode));
+  else if(piece && dragging!==undefined) run(()=>move('looks',dragging,Number(piece.dataset.drag)));
+  dragging=undefined;
+});
+
+async function prepareCards() {
+  const safe=normalize(state.catalog,{allowMissingCards:true});
+  for (const [i,l] of safe.looks.entries()) {
+    if(l.status==='hidden')continue;
+    const key=cardKey(l,safe.site.instagram);
+    if(signatures.get(l.card)===key)continue;
+    working('Creating the '+l.name+' card…');
+    l.card=await generateCard(l,safe.site.instagram);
+    state.catalog.looks[i].card=l.card;
+    signatures.set(l.card,key);
+    changed();
+  }
+}
+async function save(show=true) {
+  const catalog=normalize(state.catalog,{draft:true});
+  const files=media(catalog).filter(path=>pending.has(path));
+  for (const [i,path] of files.entries()) {
+    working('Saving image '+(i+1)+' of '+files.length+'…');
+    const result=await api('upload',pending.get(path));
+    if(result.path!==path) throw new Error('Image verification failed. Try uploading again.');
+    pending.delete(path);
+  }
+  working('Saving your private draft…');
+  const result=await api('save',{catalog,ref:state.ref,revision:state.revision});
+  state.revision=result.revision;state.at=result.at;
+  dirty=false;sync();notice('');
+  if(show)toast('Draft saved. The public site is unchanged.');
+}
+function conflict() {
+  modal.className='decision';
+  modal.innerHTML=modalHead('Check the latest version')+`<p>The live site has changed since this draft was started. Load the current site to start fresh, or keep your draft and review it against the latest published version.</p><p>You can restore older publications from Publish history.</p><div class="modal-actions">${btn('use-live','Load live version',null,'ghost')}${btn('keep-draft','Keep my draft',null,'primary')}</div>`;
+  modal.showModal();
+}
+async function preview() {
+  const live=state.current;
+  if(state.ref!==live.ref){conflict();return;}
+  working('Preparing your preview…');
+  await prepareCards();
+  const catalog=publicCatalog(normalize(state.catalog));
+  let html=renderSite(catalog);
+  // Static links and fonts resolve exactly as in the production lookbook.
+  html=html.replace('<head>','<head><base href="'+new URL('../',location.href).href+'">');
+  for(const path of media(catalog)) if(src(path).startsWith('blob:')) html=html.replaceAll(path,src(path));
+  const text=catalog.looks.length+' dresses · '+catalog.reviews.length+' reviews';
+  modal.className='preview-dialog';
+  modal.innerHTML=`<div class="preview-bar">${tool('close','Back to editing','back')}
+    <div><h2 id="modalTitle">Preview</h2><small>${text}</small></div>
+    <div class="devices"><button class="tool" aria-label="Desktop preview" aria-pressed="true" data-act="desktop">${icon('desktop')}</button>
+    <button class="tool" aria-label="Mobile preview" aria-pressed="false" data-act="phone">${icon('phone')}</button></div>
+    ${btn('publish',isPreview()?'Publish locally':'Publish','upload','primary',state.canPublish?'':'disabled')}</div>
+    <div class="preview-body"><iframe title="Lookbook preview" referrerpolicy="no-referrer"></iframe></div>`;
+  const frame=$('iframe',modal);
+  frame.onload=()=>{
+    const doc=frame.contentDocument;
+    if(!doc)return;
+    doc.addEventListener('click',ev=>{
+      const a=ev.target.closest('a');
+      if(!a||ev.defaultPrevented)return;
+      if(a.getAttribute('href')?.startsWith('#')){
+        ev.preventDefault();doc.getElementById(a.hash.slice(1))?.scrollIntoView({block:'start'});
+      }
+    });
+    doc.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!doc.querySelector('dialog[open]')) modal.close();});
+  };
+  frame.srcdoc=html;
+  modal.showModal();
+}
+async function checkLive(catalog) {
+  const key=deliveryCheck=Symbol();
+  for(let i=0;i<25 && state && key===deliveryCheck;i++) {
+    await new Promise(resolve=>setTimeout(resolve,isPreview()?500:6500));
+    try {
+      const res=await fetch('../catalog.json?published='+state.current.ref,{cache:'no-store'});
+      if(res.ok && JSON.stringify(await res.json())===JSON.stringify(catalog) && key===deliveryCheck) {
+        notice(isPreview()?'Your local preview has been updated.':'Your published catalog is live on vannriti.app.');
+        return;
+      }
+    } catch { /* Keep showing the commit status during the deployment. */ }
+  }
+}
+async function publish() {
+  if(!confirm(isPreview()?'Publish to the isolated local preview only?':'Publish this version on vannriti.app? Visible photos and review screenshots will be saved in the public GitHub repository and its history.')) return;
+  modal.close();
+  if(dirty||!state.revision)await save(false);
+  working('Publishing your collection…');
+  let result;
+  try { result=await api('publish',{revision:state.revision}); }
+  catch(error) {
+    if(error.status===409)state.current=(await api('open')).current;
+    throw error;
+  }
+  state.current={ref:result.ref,catalog:result.catalog};
+  state.ref=result.ref;
+  if(result.saved){state.revision=result.saved.revision;state.at=result.saved.at;}
+  dirty=false;
+  await route('overview');
+  notice(result.unchanged?'Your public lookbook is already up to date.':isPreview()?'Publishing locally…':
+    'Saved to GitHub · '+result.ref.slice(0,7)+'. GitHub Pages is publishing this update.');
+  if(!result.unchanged)checkLive(result.catalog);
+}
+async function restore(i) {
+  if(!confirm('Load this version into your editor? Unsaved changes will be replaced. Publishing is a separate step.'))return;
+  working('Restoring a private copy…');
+  const version=await api('restore',{ref:history[i].ref});
+  const hidden=state.catalog.looks.filter(l=>l.status==='hidden'&&!version.catalog.looks.some(v=>v.id===l.id));
+  const reviews=state.catalog.reviews.filter(r=>!r.visible&&!version.catalog.reviews.some(v=>v.id===r.id));
+  prepareDraft({...version.catalog,looks:[...version.catalog.looks,...hidden],reviews:[...version.catalog.reviews,...reviews]},
+    state.current.ref,state.revision,state.at);
+  await loadPrivateImages();
+  changed();await route('overview');notice('An older collection is open as a draft. Preview before publishing.');
+}
+async function handle(action,target) {
+  const [key,a,b,c]=action.split(':');
+  switch(key){
+    case 'local':if(isPreview())await open();break;
+    case 'google':working('Opening Google…');await googleLogin();break;
+    case 'login':login('login');break;
+    case 'signout':
+      if(dirty&&!confirm('Sign out without saving your changes?'))return;
+      dirty=false;clearImages();await signOut();break;
+    case 'page':await route(a);break;
+    case 'menu':toggleMenu(!$('.sidebar.open'));break;
+    case 'edit':case 'review':await route(key,Number(a));break;
+    case 'new':await addLook();break;
+    case 'new-review':await addReview();break;
+    case 'add-size':
+      if(state.catalog.sizes.length>=20) throw new Error('You can add up to 20 sizes.');
+      state.catalog.sizes.push(['','','','']);changed();await redraw();$('tbody tr:last-child input').focus();break;
+    case 'feature':await move('looks',Number(a),0);toast('Homepage feature updated in your draft.');break;
+    case 'move':await move(a,Number(b),Number(b)+Number(c));break;
+    case 'remove':await remove(a,Number(b));break;
+    case 'file':fileTarget=[a,b];picker.click();break;
+    case 'crop':{
+      const {object,prop}=fieldRef(a);
+      const blob=await (await fetch(src(object[prop]))).blob();
+      await crop(blob,a,b);break;
+    }
+    case 'remove-photo':{
+      const [,i,,j]=a.split('.');state.catalog.looks[i].extra.splice(Number(j),1);changed();await redraw();break;
+    }
+    case 'close':modal.close();break;
+    case 'save':await save();break;
+    case 'preview':await preview();break;
+    case 'publish':await publish();break;
+    case 'phone':case 'desktop':
+      $('.preview-body').classList.toggle('phone',key==='phone');
+      for(const el of $('.devices').children)el.setAttribute('aria-pressed',String(el===target));
+      break;
+    case 'restore':await restore(Number(a));break;
+    case 'use-live':case 'keep-draft':
+      if(key==='use-live') {
+        if(!confirm('Replace this draft with the latest public version, including any hidden items?'))return;
+        prepareDraft(state.current.catalog,state.current.ref,state.revision,state.at);
+      }
+      state.ref=state.current.ref;modal.close();notice('');changed();await route('overview');break;
+    case 'access':{
+      const user=team[Number(a)];
+      if(!confirm((user.enabled?'Revoke access for ':'Restore access for ')+user.email+'?'))return;
+      working('Updating team access…');await api('access',{email:user.email,enabled:!user.enabled});await route('access');break;
+    }
+  }
+}
+document.addEventListener('click',event=>{
+  const target=event.target.closest('[data-act]');
+  if(!target || target.disabled)return;
+  event.preventDefault();
+  run(()=>handle(target.dataset.act,target));
+});
+document.addEventListener('submit',event=>{
+  event.preventDefault();
+  const form=event.target,data=new FormData(form);
+  run(async()=>{
+    if(form.id==='signIn'){
+      email=data.get('email').trim().toLowerCase();
+      working('Requesting your sign-in link…');
+      await requestEmail(email);login('sent');
+    } else if(form.id==='verifyCode'){
+      working('Checking your sign-in code…');await verifyCode(email,data.get('token'));await open();
+    } else if(form.id==='invite'){
+      const next=data.get('editor').trim().toLowerCase();
+      if(!confirm('Give '+next+' permission to edit and publish Vannriti?'))return;
+      working('Updating team access…');await api('access',{email:next,enabled:true});await route('access');toast('Editor access granted.');
+    }
+  });
+});
+modal.addEventListener('close',()=>{if(!modal.open) modal.replaceChildren();});
+document.addEventListener('keydown',ev=>{
+  if(ev.key==='Escape'&&$('.sidebar.open'))toggleMenu(false);
+  if((ev.ctrlKey||ev.metaKey)&&ev.key==='s'&&state&&!modal.open){ev.preventDefault();if(dirty)run(()=>save());}
+});
+window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
+run(async()=>{
+  if(window.self!==window.top) throw new Error('Open Vannriti Studio directly in your browser.');
+  const status=await setup(()=>{clearImages();state=null;dirty=false;modal.close();login('login');});
+  if(status==='signed-in')await open();
+  else login(status);
+});
