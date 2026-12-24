@@ -13,6 +13,7 @@ node_modules/
 __pycache__/
 .DS_Store
 /previews/
+/dist/
 /supabase/.temp/
 /supabase/.branches/
 /.studio-local/

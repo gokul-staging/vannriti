@@ -21,6 +21,16 @@ export const siteFields = {
 };
 export const defaultSizes = [['XS','32–34','30–32','34–36'],['S','34–36','32–34','36–38'],
   ['M','36–38','34–36','38–40'],['L','38–40','36–38','40–42'],['XL','40–42','38–40','42–44']];
+export const shopOrigin = 'https://shop.vannriti.app';
+// A missing list (including a pre-shop version) never enables a size. Match the
+// chart by label, not row number, so editing the chart cannot shift stock.
+export function stockFor(look,sizes) {
+  const selected = new Set(look.availableSizes ?? []);
+  return sizes.map(([size])=>size.trim()).filter(size=>size && selected.has(size));
+}
+export function orderable(look) {
+  return look.status==='live' && look.availableSizes.length>0;
+}
 export function check(ok, message) {
   if (!ok) throw new Error(message);
 }
@@ -82,7 +92,8 @@ export function postLink(input) {
 export function normalize(input, {draft = false, allowMissingCards = false} = {}) {
   check(input?.version === 1 && input?.site, 'Incompatible catalog. Refresh the page.');
   const s = input.site;
-  const site = {finder: s.finder === true};
+  check(s.ordersOpen===undefined || typeof s.ordersOpen==='boolean','Check the order setting.');
+  const site = {finder: s.finder === true, ordersOpen: s.ordersOpen === true};
   for (const [key, max] of Object.entries(siteFields)) {
     site[key] = plain(s[key], max, key, !draft && !['storyEnd', 'fullDetail', 'sleevelessDetail'].includes(key));
   }
@@ -90,6 +101,7 @@ export function normalize(input, {draft = false, allowMissingCards = false} = {}
   const sizes = list(input.sizes, 20, 'sizes').map((row,i) => {
     check(Array.isArray(row) && row.length === 4, 'Check size row ' + (i+1) + '.');
     const label = plain(row[0], 10, 'size label', !draft);
+    check(!label.includes('\n'),'Use a single line for size labels.');
     const ranges = row.slice(1).map(v=>{
       const range=plain(v, 14, 'measurements for ' + label,!draft).replace(/\s*[-–]\s*/g,'–');
       const [lo,hi] = range.split('–').map(Number);
@@ -109,6 +121,11 @@ export function normalize(input, {draft = false, allowMissingCards = false} = {}
       ['full','sleeveless'].includes(l.cut), 'Choose a status, palette and silhouette for each dress.');
     const required = !draft && l.status !== 'hidden';
     const name=plain(l.name,32,'dress name ' + (i+1), required);
+    if(l.availableSizes!==undefined) {
+      const stock=list(l.availableSizes,20,'available sizes');
+      check(stock.every(v=>typeof v==='string' && v.length<=10 && v.trim()) &&
+        new Set(stock).size===stock.length,'Check sizes for '+name+'.');
+    }
     const instagram=postLink(plain(l.instagram,1024,'Instagram link',false));
     if (required && instagram) check(/^https:\/\/(?:www\.)?instagram\.com\/(?:p|reel)\/[a-zA-Z0-9_-]+\/?$/.test(instagram),
       'Enter an Instagram post or Reel link for ' + name + '.');
@@ -117,7 +134,8 @@ export function normalize(input, {draft = false, allowMissingCards = false} = {}
       check(l.photo && l.detail, 'Choose a model and a fabric photo for ' + name + '.');
       check(features.length, 'Add at least one feature to ' + name + '.');
     }
-    return {id, name, status:l.status, type:plain(l.type,32,'garment type for '+name,required),
+    return {id, name, status:l.status, availableSizes:[...new Set(stockFor(l,sizes))],
+      type:plain(l.type,32,'garment type for '+name,required),
       cut:l.cut, colour:plain(l.colour,28,'colour for '+name,required), tone:l.tone,
       description:plain(l.description,450,'description for '+name,required),features, instagram,
       photo:image(l.photo,required),photoAlt:plain(l.photoAlt,220,'model photo description',false),
