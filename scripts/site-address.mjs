@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
 
 const pages = 'https://gokul-staging.github.io/vannriti/';
-const custom = 'https://vannriti.shop/';
+const custom = 'https://vannriti.app/';
 const mode = process.argv[2];
 if (!['pages', 'custom'].includes(mode)) throw new Error('Choose pages or custom.');
 const base = mode === 'custom' ? custom : pages;
