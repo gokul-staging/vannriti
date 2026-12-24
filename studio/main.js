@@ -1,14 +1,15 @@
 import {setup,api,isPreview,canGoogle,requestEmail,verifyCode,googleLogin,signOut} from './session.js';
 import * as UI from './ui.js';
 import {btn,icon,tool,modalHead,when} from './ui.js';
-import {normalize,publicCatalog,cardFields,media,uploadPath,collectionHeading,postLink} from '../supabase/functions/studio/catalog.mjs';
+import {normalize,publicCatalog,cardFields,media,uploadPath,collectionHeading,postLink,stockFor,shopOrigin} from '../supabase/functions/studio/catalog.mjs';
+import {renderShop,shopStock,lookbook} from '../shop/view.mjs';
 import {withPrivateItems} from '../supabase/functions/studio/reconcile.mjs';
 import {renderSite} from '../supabase/functions/studio/render.mjs';
 import {remember,clearImages,cropImage,generateCard,loadImage,src,pending} from './images.js';
 
 const $=(s,el=document)=>el.querySelector(s);
 const app=$('#app'),modal=$('#modal'),picker=$('#filePicker'),progress=$('#progress');
-const keys={overview:'Overview',collection:'Collection',edit:'Dress editor',reviews:'Customer reviews',review:'Review editor',media:'Media library',website:'Website',sizes:'Size guide',history:'Publish history',access:'Team access'};
+const keys={overview:'Overview',collection:'Collection',inventory:'Stock & orders',edit:'Dress editor',reviews:'Customer reviews',review:'Review editor',media:'Media library',website:'Website',sizes:'Size guide',history:'Publish history',access:'Team access'};
 const clone=structuredClone;
 let email='',state,place='overview',pos=0,team=[],history=[],fileTarget;
 let busy=false,dirty=false,toastTimeout,sessionState,deliveryCheck;
@@ -65,7 +66,7 @@ function sync() {
 }
 function changed() { dirty=true;sync(); }
 function prepareDraft(catalog,ref,rev,at) {
-  state.catalog=clone(catalog);state.ref=ref;state.revision=rev;state.at=at;
+  state.catalog=normalize(clone(catalog),{draft:true});state.ref=ref;state.revision=rev;state.at=at;
   for (const l of catalog.looks) saveSignature(l,catalog.site.instagram);
   dirty=false;
 }
@@ -136,6 +137,7 @@ async function route(name,index=0,keep=false) {
   }
   const pages={
     overview:()=>UI.dashboard(state,src),collection:()=>UI.collection(catalog,src),edit:()=>UI.dress(catalog,index,src),
+    inventory:()=>UI.inventory(catalog,src),
     reviews:()=>UI.reviews(catalog,src),review:()=>UI.review(catalog,index,src),
     website:()=>UI.website(catalog),sizes:()=>UI.sizes(catalog),history:()=>UI.historyPage(history),
     access:()=>UI.access(team),media:()=>UI.library(catalog,src)
@@ -157,13 +159,31 @@ function fieldRef(path) {
   const parts=path.split('.'),prop=parts.pop();
   return {object:parts.reduce((obj,k)=>obj[k],state.catalog),prop};
 }
+function forgetSize(label) {
+  for(const l of state.catalog.looks)l.availableSizes=l.availableSizes.filter(v=>v!==label.trim());
+}
+function toggleStock(i,j,target) {
+  const {looks,sizes}=state.catalog;
+  const l=looks[i],size=sizes[j][0].trim();
+  if(!size)return;
+  if(sizes.filter(([value])=>value.trim().toLowerCase()===size.toLowerCase()).length!==1)
+    throw new Error('Give each size a unique label in Size guide first.');
+  const active=stockFor(l,sizes);
+  l.availableSizes=active.includes(size)?active.filter(v=>v!==size):[...active,size];
+  const box=target.closest('.size-settings');
+  box.innerHTML=UI.sizeOptions(state.catalog,i);
+  $('button[data-act="stock:'+i+':'+j+'"]',box).focus({preventScroll:true});
+  changed();
+}
 function updateField(input) {
   if(!input.dataset.field||!state)return;
   const {object,prop}=fieldRef(input.dataset.field);
   let value=input.type==='checkbox'?input.checked:input.value;
   if(prop==='features') value=value.split('\n');
   if(prop==='instagram') value=object===state.catalog.site?value.trim().replace(/^@/,'').split('?')[0]:postLink(value);
+  if(input.dataset.field.startsWith('sizes.') && prop==='0' && object[prop].trim()!==value.trim())forgetSize(object[prop]);
   object[prop]=value;
+  if(prop==='ordersOpen')$('#order-help').textContent=UI.orderHelp(value);
   if(prop==='confirmed'){
     const visible=$('[data-field$=".visible"]');
     if(visible){
@@ -173,6 +193,7 @@ function updateField(input) {
   }
   if(prop==='status') {
     const feature=$('[data-act^="feature:"]');if(feature)feature.disabled=value==='hidden';
+    $('.stock-override').hidden=value==='live';
   }
   changed();
 }
@@ -180,7 +201,7 @@ document.addEventListener('input',ev=>updateField(ev.target));
 function addLook() {
   const a=state.catalog.looks;
   if(a.length>=40)throw new Error('You can add up to 40 dresses.');
-  a.push({id:'look-'+crypto.randomUUID().slice(0,12),name:'',status:'live',type:'Short kurti',cut:'full',tone:'rose',colour:'',
+  a.push({id:'look-'+crypto.randomUUID().slice(0,12),name:'',status:'live',availableSizes:[],type:'Short kurti',cut:'full',tone:'rose',colour:'',
     description:'',features:[],instagram:'',photo:'',photoAlt:'',detail:'',detailAlt:'',extra:[],card:''});
   changed();
   return route('edit',a.length-1);
@@ -206,6 +227,7 @@ async function remove(group,index) {
   const name={looks:'dress',sizes:'size',reviews:catalog.reviews[index]?.kind==='photo'?'customer photo':'review'}[group];
   if(!confirm('Remove this '+name+' from the draft? The live site only changes after publishing.'))return;
   const [removed]=catalog[group].splice(index,1);
+  if(group==='sizes')forgetSize(removed[0]);
   if(group==='looks') for(const r of catalog.reviews.filter(r=>r.look===removed.id)) {r.look='';r.visible=false;}
   changed();await route(group==='looks'?'collection':group);
 }
@@ -288,60 +310,88 @@ function conflict() {
   modal.innerHTML=modalHead('Check the latest version')+`<p>The live site has changed since this draft was started. Load the current site to start fresh, or keep your draft and review it against the latest published version.</p><p>You can restore older publications from Publish history.</p><div class="modal-actions">${btn('use-live','Load live version',null,'ghost')}${btn('keep-draft','Keep my draft',null,'primary')}</div>`;
   modal.showModal();
 }
-async function preview() {
+async function preview(testShop=false) {
   const live=state.current;
   if(state.ref!==live.ref){conflict();return;}
   working('Preparing your preview…');
   await prepareCards();
   const catalog=publicCatalog(normalize(state.catalog));
-  let html=renderSite(catalog);
-  // Static links and fonts resolve exactly as in the production lookbook.
-  html=html.replace('<head>','<head><base href="'+new URL('../',location.href).href+'">');
-  for(const path of media(catalog)) if(src(path).startsWith('blob:')) html=html.replaceAll(path,src(path));
+  // Simulate opening the shop only on this isolated copy, never in the draft.
+  if(testShop)catalog.site.ordersOpen=true;
   const messages=catalog.reviews.filter(r=>r.kind!=='photo').length;
   const photos=catalog.reviews.length-messages;
   const text=catalog.looks.length+(catalog.looks.length===1?' dress · ':' dresses · ')+messages+(messages===1?' review':' reviews')+
     (photos?' · '+photos+(photos===1?' photo':' photos'):'');
   modal.className='preview-dialog';
   modal.innerHTML=`<div class="preview-bar">${tool('close','Back to editing','back')}
-    <div><h2 id="modalTitle">Preview</h2><small>${text}</small></div>
+    <div class="preview-heading"><h2 id="modalTitle">${testShop?'Shop test':'Preview'}</h2><small></small></div>
+    ${testShop?'':`<button class="btn compact preview-switch" type="button"></button>`}
     <div class="devices"><button class="tool" title="Full width" aria-label="Desktop preview" aria-pressed="true" data-act="desktop">${icon('desktop')}</button>
     <button class="tool" title="Phone width" aria-label="Mobile preview" aria-pressed="false" data-act="phone">${icon('phone')}</button></div>
-    ${btn('publish',isPreview()?'Publish locally':'Publish','upload','primary',state.canPublish?'':'disabled')}</div>
+    ${testShop?'':btn('publish',isPreview()?'Publish locally':'Publish','upload','primary',state.canPublish?'':'disabled')}</div>
     <div class="preview-body"><iframe title="Lookbook preview" referrerpolicy="no-referrer"></iframe></div>`;
-  const frame=$('iframe',modal);
-  frame.onload=()=>{
-    const doc=frame.contentDocument;
-    if(!doc)return;
-    doc.addEventListener('click',ev=>{
-      const a=ev.target.closest('a');
-      if(!a||ev.defaultPrevented)return;
-      if(a.getAttribute('href')?.startsWith('#')){
-        ev.preventDefault();doc.getElementById(a.hash.slice(1))?.scrollIntoView({block:'start'});
-      }
-    });
-    doc.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!doc.querySelector('dialog[open]')) modal.close();});
-  };
-  frame.srcdoc=html;
+  const frame=$('iframe',modal),toggle=$('.preview-switch',modal);
+  function show(shop,id='') {
+    let html=shop?renderShop(catalog,{preview:true,initial:id}):renderSite(catalog);
+    frame.title=shop?'Shop preview':'Lookbook preview';
+    if(toggle){
+      toggle.textContent=shop?'Lookbook':'Shop';
+      toggle.onclick=()=>show(!shop);
+    }
+    $('.preview-heading small',modal).textContent=shop?(testShop?'Test only · No orders are sent':catalog.site.ordersOpen?'Shop · Orders open':'Shop · Orders paused'):text;
+    html=html.replace('<head>','<head><base href="'+new URL('../',location.href).href+'">');
+    for(const path of media(catalog)) if(src(path).startsWith('blob:')) html=html.replaceAll(path,src(path));
+    frame.onload=()=>{
+      const doc=frame.contentDocument;
+      if(!doc)return;
+      if(id&&!shop)doc.getElementById(id)?.scrollIntoView({block:'start'});
+      doc.addEventListener('click',ev=>{
+        const a=ev.target.closest('a');
+        if(!a||ev.defaultPrevented)return;
+        const href=a.getAttribute('href')||'';
+        if(href.startsWith('#')){
+          ev.preventDefault();doc.getElementById(a.hash.slice(1))?.scrollIntoView({block:'start'});
+        }else if(href.startsWith(shopOrigin+'/') || (shop&&href.startsWith(lookbook))){
+          ev.preventDefault();show(!shop,a.hash.slice(1));
+        }
+      });
+      doc.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!doc.querySelector('dialog[open]')) modal.close();});
+    };
+    frame.srcdoc=html;
+  }
+  show(testShop||place==='inventory');
   modal.showModal();
 }
-async function checkLive(catalog) {
+async function checkLive(catalog,checkShop) {
   const key=deliveryCheck=Symbol();
+  const expected=shopStock(catalog);
+  let siteReady=false,stockReady=isPreview()||!checkShop;
+  const ref=state.current.ref;
   for(let i=0;i<25 && state && key===deliveryCheck;i++) {
     await new Promise(resolve=>setTimeout(resolve,isPreview()?500:6500));
     if(!state || key!==deliveryCheck)return;
     try {
-      const res=await fetch('../catalog.json?published='+state.current.ref,{cache:'no-store'});
-      if(res.ok && JSON.stringify(await res.json())===JSON.stringify(catalog) && key===deliveryCheck) {
-        notice(isPreview()?'Your local preview has been updated.':'Your published catalog is live on vannriti.app.');
+      if(!siteReady){
+        const res=await fetch('../catalog.json?published='+ref,{cache:'no-store'});
+        siteReady=res.ok && JSON.stringify(await res.json())===JSON.stringify(catalog);
+      }
+      if(!stockReady){
+        const stock=await fetch(shopOrigin+'/stock.json?published='+ref,{cache:'no-store',credentials:'omit'});
+        stockReady=stock.ok && JSON.stringify(await stock.json())===JSON.stringify(expected);
+      }
+      if(siteReady && stockReady && key===deliveryCheck) {
+        notice(isPreview()?'Your local preview has been updated.':checkShop?'The lookbook and shop stock are live.':'Your published catalog is live on vannriti.app.');
         return;
       }
     } catch { /* Keep showing the commit status during the deployment. */ }
   }
-  if(state && key===deliveryCheck && !isPreview())notice('GitHub saved this update. Refresh the live site to check deployment before publishing again.',true);
+  if(state && key===deliveryCheck && !isPreview())notice('GitHub saved this update. Check '+(siteReady?'the shop stock':'the live site')+' before publishing again.',true);
 }
 async function publish() {
-  if(!confirm(isPreview()?'Publish to the isolated local preview only?':'Publish this version on vannriti.app? Visible photos and review screenshots will be saved in the public GitHub repository and its history.')) return;
+  const wasOpen=state.current.catalog.site.ordersOpen,opening=state.catalog.site.ordersOpen;
+  const shop=opening&&!wasOpen?' This opens Instagram orders on shop.vannriti.app for the selected sizes.':
+    wasOpen&&!opening?' This pauses Instagram orders.':opening?' This updates the shop and its available sizes.':'';
+  if(!confirm(isPreview()?'Publish to the isolated local preview only?':'Publish this version on vannriti.app?'+shop+' Visible photos and review screenshots will be saved in the public GitHub repository and its history.')) return;
   modal.close();
   if(dirty||state.needsSave||!state.revision)await save(false);
   working('Publishing your collection…');
@@ -357,8 +407,8 @@ async function publish() {
   dirty=false;
   await route('overview');
   notice(result.unchanged?'Your public lookbook is already up to date.':isPreview()?'Publishing locally…':
-    'Saved to GitHub · '+result.ref.slice(0,7)+'. GitHub Pages is publishing this update.');
-  if(!result.unchanged)checkLive(result.catalog);
+    'Saved to GitHub · '+result.ref.slice(0,7)+'. Publishing the lookbook and shop…');
+  if(!result.unchanged)checkLive(result.catalog,wasOpen||opening);
 }
 async function restore(i) {
   if(!confirm('Load this version into your editor? Unsaved changes will be replaced. Publishing is a separate step.'))return;
@@ -395,6 +445,7 @@ async function handle(action,target) {
       }
       break;
     }
+    case 'stock':toggleStock(Number(a),Number(b),target);break;
     case 'add-size':
       if(state.catalog.sizes.length>=20) throw new Error('You can add up to 20 sizes.');
       state.catalog.sizes.push(['','','','']);changed();await redraw();$('tbody tr:last-child input').focus();break;
@@ -413,6 +464,7 @@ async function handle(action,target) {
     case 'close':modal.close();break;
     case 'save':await save();break;
     case 'preview':await preview();break;
+    case 'test-shop':await preview(true);break;
     case 'publish':await publish();break;
     case 'phone':case 'desktop':
       $('.preview-body').classList.toggle('phone',key==='phone');

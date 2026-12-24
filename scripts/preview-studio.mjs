@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {createAPI} from '../supabase/functions/studio/api.mjs';
 import {prepare, failure} from '../supabase/functions/studio/publisher.mjs';
 import {media,uploadPath} from '../supabase/functions/studio/catalog.mjs';
+import {renderShop,shopStock} from '../shop/view.mjs';
 const root=fileURLToPath(new URL('../docs/',import.meta.url));
 const port=Number(process.argv[2]||4174),host='127.0.0.1:'+port,siteOrigin='http://'+host;
 const nonce=randomBytes(32).toString('hex'),images=new Map(),published=new Map(),history=[];
@@ -81,10 +82,12 @@ http.createServer(async (req,res)=>{
       const response=await serve(new Request(url,{method:'POST',headers:req.headers,body:req,duplex:'half'}));
       res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));return;
     }
-    const path=decodeURIComponent(url.pathname).slice(1)+(url.pathname.endsWith('/')?'index.html':'');
+    const path=decodeURIComponent(url.pathname).slice(1).replace(/^shop\/assets\//,'assets/')+(url.pathname.endsWith('/')?'index.html':'');
     const abs=resolve(root,path);
     if (!abs.startsWith(resolve(root)+sep)||path.includes('..')) throw new Error();
-    const content=path==='admin/setup.json'?JSON.stringify({preview:true,nonce}):
+    const content=path==='shop/index.html'?renderShop(current.catalog):
+      path==='shop/stock.json'?JSON.stringify(shopStock(current.catalog)):
+      path==='admin/setup.json'?JSON.stringify({preview:true,nonce}):
       current.files['docs/'+path]??published.get(path)??await readFile(abs);
     res.writeHead(200,{'Content-Type':types[extname(path)]||'application/octet-stream'});res.end(content);
   } catch {res.writeHead(404).end();}

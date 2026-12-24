@@ -71,6 +71,10 @@ export function createAPI({backend,publisher,siteOrigin='https://vannriti.app'})
         return json({discarded:true});
       }
       if(action==='save'){
+        // An open tab from before inventory support must not wipe current stock.
+        if(input.catalog?.site?.ordersOpen===undefined ||
+            (Array.isArray(input.catalog.looks) && input.catalog.looks.some(l=>l?.availableSizes===undefined)))
+          throw failure(409,'Refresh Studio before saving so the latest size availability is included.');
         let catalog;
         try { catalog=normalize(input.catalog,{draft:true}); } catch(e) { throw failure(400,e instanceof TypeError?'Check your draft fields.':e.message); }
         return json(await backend.save(user,{catalog,ref:input.ref,revision:input.revision}));

@@ -443,4 +443,51 @@ dialog::backdrop{background:#29181485;backdrop-filter:blur(5px)}
  .crop-body{padding:12px}
  .modal-head,.modal-actions{padding:10px}
 }
+/* One inventory editor is shared between the dress form and the full stock list. */
+.stock-list{padding-block:0}
+.stock-row{display:grid;grid-template-columns:minmax(185px,28%) minmax(0,1fr);align-items:center;gap:26px;padding:23px 0}
+.stock-row+.stock-row{border-top:1px solid var(--rule)}
+.stock-row .piece-main{gap:15px}
+.stock-row .mini{width:60px;aspect-ratio:.87}
+.stock-row .pill{display:inline-flex;gap:5px}
+.size-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(75px,100%),1fr));gap:8px}
+.size-options button{display:grid;justify-items:center;align-content:center;gap:3px;border:1px dashed #cab6a2;border-radius:11px;min-height:68px;padding:8px 3px;background:#fbf6ee;color:#74584c}
+.size-options button strong{font-size:16px;font-weight:600;line-height:1.25;overflow-wrap:anywhere;min-width:0;max-width:100%}
+.size-options button span{font-size:12px}
+.size-options button[aria-pressed=true]{color:#225744;background:#e6f0e7;border:1px solid #628d78}
+.size-options button[aria-pressed=true] strong{font-weight:750}
+.size-options button:hover:enabled{box-shadow:0 0 0 1px currentColor}
+.stock-override{color:var(--wine);font-size:13px;margin-top:10px}
+.shop-switch{display:flex;align-items:center;justify-content:space-between;gap:20px;background:var(--milk) url("../assets/art/selvedge.svg") bottom / auto 16px repeat-x;padding-bottom:39px}
+.shop-switch p{margin-top:9px;max-width:550px;font-size:14px}
+.order-toggle{position:relative;flex:none;display:flex;gap:11px;align-items:center;cursor:pointer;margin:0;min-height:44px}
+.order-toggle input[type=checkbox]{appearance:none;margin:0;width:49px;height:28px;border:1px solid #967764;background:#eadfd0;border-radius:20px;cursor:pointer;position:relative}
+.order-toggle input::after{content:"";width:20px;height:20px;border-radius:50%;background:var(--wine);position:absolute;top:3px;left:3px;transition:transform .2s}
+.order-toggle input:checked{border-color:var(--teal);background:var(--teal)}
+.order-toggle input:checked::after{transform:translateX(21px);background:var(--milk)}
+.preview-bar .preview-switch{margin-left:4px;padding:8px 16px;min-height:40px}
+@media(min-width:701px) and (max-width:1050px){
+ .preview-heading small{display:none}
+}
+@media(max-width:700px){
+ .stock-row{grid-template-columns:1fr;gap:14px;padding:18px 0}
+ .stock-row .piece-main{grid-row:auto}
+ .stock-row .mini{width:49px}
+ .shop-switch{flex-direction:column;align-items:flex-start;gap:5px;padding-bottom:31px}
+ .size-options{grid-template-columns:repeat(auto-fit,minmax(min(68px,100%),1fr));gap:6px}
+ .size-options button span{font-size:11px}
+ .preview-heading small{display:none}
+ .preview-bar .preview-switch{padding-inline:12px;margin-left:auto}
+ .preview-switch~.btn{margin-left:0}
+}
+@media(max-width:460px){
+ .size-options{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+ .size-options button{border-radius:7px;min-height:60px}
+ .size-options button span{font-size:10px;letter-spacing:-.03em}
+ .preview-bar .preview-switch{padding-inline:10px}
+ .preview-bar .preview-heading:has(+.preview-switch){display:none}
+}
+@media(max-width:350px){
+ .size-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

@@ -23,10 +23,70 @@ export function shopStock({site,looks}){
   return {open:site.ordersOpen,instagram:site.instagram,
     items:site.ordersOpen?looks.filter(orderable).map(l=>({id:l.id,name:l.name,colour:l.colour,sizes:l.availableSizes})):[]};
 }
-function card(l,i,open){
+const guide=`<button type="button" class="guide" data-guide aria-haspopup="dialog">${icon('ruler')}Size guide</button>`;
+function sizeGuide(sizes,s){
+  return `<dialog class="chart" aria-labelledby="chart-title">
+    <button type="button" class="circle close" aria-label="Close size guide" autofocus>${icon('close')}</button>
+    <h2 id="chart-title">Size <em>guide</em></h2>
+    <div class="units" role="group" aria-label="Measurement units"><button type="button" aria-pressed="true">Inches</button><button type="button" aria-pressed="false">Centimetres</button></div>
+    <div class="table-scroll"><table>
+      <caption class="visually-hidden" aria-live="polite">Measurements in inches</caption>
+      <thead><tr><th scope="col">Size</th><th scope="col">Bust</th><th scope="col">Waist</th><th scope="col">Hip</th></tr></thead>
+      <tbody>${sizes.map(([size,...values])=>`<tr><th scope="row">${e(size)}</th>${values.map(v=>'<td>'+e(v)+'</td>').join('')}</tr>`).join('')}</tbody>
+    </table></div>
+    <p>${e(s.measurements)}</p>
+  </dialog>`;
+}
+function selection(l,sizes,s){
+  const unavailable=status(l),enabled=orderable(l);
+  const photos=[{src:l.photo,alt:l.photoAlt||l.name},{src:l.detail,alt:l.detailAlt||l.name+' fabric'},...l.extra];
+  const buttons=sizes.map(([size])=>{
+    const available=enabled&&l.availableSizes.includes(size);
+    const label=size+(available?', available':l.status==='soon'?', coming soon':', sold out');
+    return `<button type="button" class="size" aria-pressed="false" data-size="${e(size)}" aria-label="${e(label)}" ${available?'':'disabled'}>${e(size)}</button>`;
+  }).join('');
+  return `<template>
+    <div class="selection tone-${l.tone}" data-id="${l.id}" data-name="${e(l.name)}" data-colour="${e(l.colour)}">
+      <div class="product-art">
+        <a class="picture product-image ${nameClass(l)}" href="${l.photo}" target="_blank" rel="noopener noreferrer" aria-label="Open full image in a new tab">
+          <img src="${l.photo}" alt="${e(l.photoAlt||l.name)}" width="600" height="800"><span class="enlarge">${icon('diagonal')}</span>
+        </a>
+        <div class="thumbs" role="group" aria-label="Product photos">
+          ${photos.map((p,i)=>`<button type="button" class="picture ${i===0?nameClass(l):''}" data-image="${p.src}" data-alt="${e(p.alt||l.name)}" aria-pressed="${i===0}" aria-label="${i===0?'Model photo':i===1?'Fabric detail':'Photo '+(i+1)}"><img src="${i===0?thumbnail(l):p.src}" alt=""></button>`).join('')}
+        </div>
+      </div>
+      <section class="product-copy" aria-labelledby="piece-title">
+        <div class="kicker">${flower}${e(l.type)}</div>
+        <h2 id="piece-title">${e(l.name)}</h2>
+        <p class="colour">${e(l.colour)}</p>
+        <div class="size-head"><strong>${unavailable||'Choose your size'}</strong>${guide}</div>
+        <div class="sizes" role="group" aria-label="Size">${buttons}</div>
+        ${enabled?`${l.availableSizes.length<sizes.length?'<p class="legend">Crossed-out sizes are sold out.</p>':''}
+        <div class="quantity-row"><strong>Quantity</strong>
+          <div class="stepper"><button type="button" aria-label="Decrease quantity" disabled>${icon('minus')}</button><output aria-label="Quantity">1</output><button type="button" aria-label="Increase quantity">${icon('plus')}</button></div>
+        </div>
+        <button type="button" class="cta prepare" disabled>${icon('instagram')}Copy &amp; open Instagram</button>
+        <p class="explain">Paste the copied message into our chat and tap Send. We’ll confirm the price and availability.</p>
+        <p class="feedback" role="status" hidden></p>
+        <button type="button" class="refresh" hidden>Refresh availability</button>
+        <div class="handoff" hidden>
+          <textarea class="message" aria-label="Your Instagram order message" rows="9" readonly></textarea>
+          <a class="cta direct" href="https://ig.me/m/${e(s.instagram)}" target="_blank" rel="noopener noreferrer">Open Instagram chat ${icon('diagonal')}</a>
+          <p class="profile-help">If the chat doesn’t open, choose Message on <a href="${profile(s)}" target="_blank" rel="noopener noreferrer">@${e(s.instagram)}</a>.</p>
+        </div>`:`<p class="inactive">${l.status==='soon'?'Follow us for the release date.':'Follow us for restock updates.'}</p>${social(s)}`}
+        <details><summary>About this piece</summary><p>${e(l.description)}</p>
+          <ul>${l.features.map(feature=>'<li>'+e(feature)+'</li>').join('')}</ul>
+        </details>
+        <details><summary>Shipping &amp; returns</summary><p>${e(s.shipping)}</p></details>
+      </section>
+    </div>
+  </template>`;
+}
+function card(l,i,s,sizes){
+  const open=s.ordersOpen;
   const state=open?status(l):'';
   return `<article class="piece tone-${l.tone}" data-piece="${l.id}">
-    <a href="${open?'':lookbook}#${l.id}" class="piece-link" aria-label="${open?'View ':'View in lookbook, '}${e(l.name)}">
+    <a href="${open?'':lookbook}#${l.id}" class="piece-link" ${open?'aria-haspopup="dialog"':''} aria-label="${open?'View ':'View in lookbook, '}${e(l.name)}${state?', '+state:''}">
       <div class="picture ${nameClass(l)}">
         <img src="${thumbnail(l)}" alt="${e(l.photoAlt||l.name)}" ${i<2?'fetchpriority="high"':'loading="lazy"'} width="600" height="800">
         ${state?'<span class="badge">'+state+'</span>':''}
@@ -34,12 +94,14 @@ function card(l,i,open){
       <div class="caption"><div><h2>${e(l.name)}</h2><p>${e(l.type)}</p></div><span class="circle">${icon('diagonal')}</span></div>
     </a>
     ${open&&!state?`<p class="stock-line"><span class="visually-hidden">Available sizes </span>${l.availableSizes.map(e).join(' · ')}</p>`:''}
+    ${open?selection(l,sizes,s):''}
   </article>`;
 }
-export function renderShop(input,{preview=false}={}){
+export function renderShop(input,{preview=false,initial=''}={}){
   const {site:s,looks,sizes}=publicCatalog(normalize(input));
   const open=s.ordersOpen;
-  const message=open?'Choose a piece and your size. We’ll confirm the price and availability on Instagram.':'Orders open soon. Explore the prints in our lookbook while you wait.';
+  const message=!open?'Orders open soon. Explore the prints in our lookbook while you wait.':
+    looks.some(orderable)?'Choose a piece and your size. We’ll confirm the price and availability on Instagram.':'Follow us on Instagram for restocks and new releases.';
   return `<!doctype html>
 <html lang="en-IN">
 <head>
@@ -57,12 +119,12 @@ export function renderShop(input,{preview=false}={}){
   <link rel="stylesheet" href="assets/shop/shop.css?v=1">
   ${open?'<script src="assets/shop/shop.js?v=1" defer></script>':''}
 </head>
-<body data-handle="${e(s.instagram)}"${preview?' data-preview':''}>
+<body data-handle="${e(s.instagram)}"${preview?' data-preview data-initial="'+e(initial)+'"':''}>
   <a class="skip" href="#collection">Skip to the collection</a>
   <header><div class="wrap masthead">
     <a href="${lookbook}" class="back">${icon('back')}Lookbook</a>
     <a href="${lookbook}" class="brand"><img src="assets/brand/wordmark.svg" width="922" height="164" alt="Vannriti home"></a>
-    ${open?`<button type="button" class="guide" data-guide>${icon('ruler')}Size guide</button>`:social(s)}
+    ${open?guide:social(s)}
   </div></header>
   <main class="wrap">
     <div class="intro">
@@ -73,10 +135,21 @@ export function renderShop(input,{preview=false}={}){
       <p>${message}</p>
     </div>
     <section id="collection" aria-label="Shop the collection">
-      <div class="pieces">${looks.map((l,i)=>card(l,i,open)).join('\n')}</div>
+      ${open?`<div class="filter" hidden>
+        <div role="status" class="count"></div>
+        <label>Show<select aria-label="Filter by available size"><option value="">All sizes</option>${sizes.map(([size])=>`<option value="${e(size)}">Size ${e(size)}</option>`).join('')}</select></label>
+      </div>
+      <noscript>Enable JavaScript to choose a size, or visit our <a href="${lookbook}">lookbook</a>.</noscript>
+      <p class="empty" hidden>No pieces are available in that size. <button type="button">Show all sizes</button></p>`:''}
+      <div class="pieces">${looks.map((l,i)=>card(l,i,s,sizes)).join('\n')}</div>
     </section>
   </main>
   <footer><div class="wrap"><span>© Vannriti · Madurai, India</span>${social(s)}</div></footer>
+  ${open?`<dialog class="product" aria-labelledby="piece-title">
+    <button type="button" class="circle close" aria-label="Close piece" autofocus>${icon('close')}</button>
+    <div class="sheet"></div>
+  </dialog>
+  ${sizeGuide(sizes,s)}`:''}
 </body>
 </html>
 `;

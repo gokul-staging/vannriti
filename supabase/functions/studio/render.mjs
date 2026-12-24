@@ -1,5 +1,5 @@
 import layout from './layout.mjs';
-import {escape as e, originals, tones, normalize, publicCatalog, defaultSizes} from './catalog.mjs';
+import {escape as e, originals, tones, normalize, publicCatalog, defaultSizes, shopOrigin, orderable} from './catalog.mjs';
 
 const count = n => String(n).padStart(2, '0');
 const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#${name}"/></svg>`;
@@ -19,10 +19,11 @@ function photo(l,hero=false) {
       ' srcset="assets/looks/panithuli-small.webp 780w, assets/looks/panithuli.webp 1440w" sizes="(max-width: 760px) 96vw, 55vw"' : '';
   return `<img class="model${hero?' '+classes(l)+' current':''}" src="${l.photo}"${responsive} alt="${e(l.photoAlt || l.name)}" ${hero?'fetchpriority="high"':'loading="lazy" decoding="async"'} ${attrs}>`;
 }
-function chapter(l,i,all,chart) {
+function chapter(l,i,all,chart,open) {
   const name = e(l.name);
   const extra = l.extra.map(p => `<a class="extra-photo" href="${p.src}" data-alt="${e(p.alt || l.name)}" hidden></a>`).join('');
-  const status = {soon:'Coming soon',sold:'Sold out'}[l.status];
+  const status = {soon:'Coming soon',sold:'Sold out'}[l.status] || (open&&!orderable(l)?'Sold out':'');
+  const shop = open && orderable(l);
   const social = l.instagram ? `<a class="source" href="${e(l.instagram)}" ${external}>View ${name} on Instagram ${icon('arrow','diagonal')}</a>` : '';
   const copy = l.name.length > 13 ? ' long-name':'';
   return `
@@ -43,10 +44,11 @@ function chapter(l,i,all,chart) {
               <p class="storyline">${e(l.description)}</p>
               <ul class="features">${l.features.map(f=>'<li>'+e(f)+'</li>').join('')}</ul>
               <div class="look-links">
-                <a href="${l.photo}" class="button open-look">View the look ${icon('arrow','diagonal')}</a>
+                ${shop?`<a href="${shopOrigin}/#${l.id}" class="button shop-dress" aria-label="Choose size for ${name}">Choose size ${icon('arrow','diagonal')}</a>`:
+                  `<a href="${l.photo}" class="button open-look">View the look ${icon('arrow','diagonal')}</a>`}
                 <a href="${chart}" data-size-guide class="text-link">${icon('ruler')}Size guide</a>
               </div>
-              ${social}
+              ${shop?`<div class="more-links"><a href="${l.photo}" class="source open-look">View the look ${icon('expand')}</a>${social}</div>`:social}
             </div>
           </article>`;
 }
@@ -132,20 +134,28 @@ export function renderSite(input) {
   const fields = Object.fromEntries(Object.entries(s).map(([k,value])=>[k,e(value)]));
   const name = e(first.name);
   const profile='https://www.instagram.com/'+s.instagram+'/';
+  const announcement=s.ordersOpen?'Shop the collection · Order on Instagram':s.announcement;
   Object.assign(fields,{
-    meta:e('Discover '+looks.slice(0,5).map(l=>l.name).join(', ')+'. '+s.intro.replace(/\n/g,' ')+' '+s.announcement+'.'),
+    meta:e('Discover '+looks.slice(0,5).map(l=>l.name).join(', ')+'. '+s.intro.replace(/\n/g,' ')+' '+announcement+'.'),
     shareAlt:'Vannriti — '+name,
-    announcement:flower+' '+e(s.announcement)+' '+flower, origin:flower+' '+e(s.origin),
+    announcementLink:s.ordersOpen?shopOrigin+'/':'#online',
+    shopLink:s.ordersOpen?`<a class="shop-link" href="${shopOrigin}/">Shop ${icon('arrow','diagonal')}</a>`:'',
+    announcement:flower+' '+e(announcement)+' '+flower, origin:flower+' '+e(s.origin),
     headline:e(s.headline)+'<br><em>'+e(s.headlineEm)+'</em>',
     intro:e(s.intro).replaceAll('\n','<br> '),
     featured:`<a id="featured" href="#${first.id}" aria-label="Discover ${name}">${photo(first,true)}</a>`,
     slideLabel:`<span class="look-count">01 / ${count(looks.length)}</span><span class="look-name">${name}</span>`,
     collectionTitle:e(s.collectionTitle)+' <em>'+e(s.collectionEm)+'</em>',
-    swatches,chapters:looks.map((l,i)=>chapter(l,i,looks,chart)).join('')+'\n        ',
+    swatches,chapters:looks.map((l,i)=>chapter(l,i,looks,chart,s.ordersOpen)).join('')+'\n        ',
     reviews:reviewsSection(reviews,looks),
     reviewsLink:reviews.length?'<a href="#reviews">Reviews</a>':'',
     story:'<p>'+e(s.story).replace(/\b(vannam|riti)\b/g,'<em>$1</em>')+'</p>'+(s.storyEnd?'<p>'+e(s.storyEnd)+'</p>':''),
-    launch:`
+    launch:s.ordersOpen?`
+        <svg class="bloom" aria-hidden="true"><use href="#flower"/></svg>
+        <h2 id="online-title">Shop the<br><em>collection.</em></h2>
+        <p>Choose your size, then send us a message on Instagram.<br class="wide-only"> We’ll confirm the price and availability with you.</p>
+        <a href="${shopOrigin}/" class="button">Explore the shop ${icon('arrow','diagonal')}</a>
+      `:`
         <svg class="bloom" aria-hidden="true"><use href="#flower"/></svg>
         <h2 id="online-title">${e(s.online)}<br><em>${e(s.onlineEm)}</em></h2>
         <p>${e(s.onlineNote).replace(' drops and ', ' drops<br class="wide-only"> and ')}</p>

@@ -222,6 +222,18 @@ h3 { font-size: clamp(68px,7.25vw,130px); margin-block: 17px 24px; color: var(--
 .look-links .text-link { color: var(--accent) }
 .source { display: inline-flex; font-size: 13px; align-items: center; gap: 6px; min-height: 42px; margin-top: 6px; color: var(--muted) }
 .source .icon { height: 14px; width: 14px }
+.more-links { display: flex; gap: 0 20px; flex-wrap: wrap }
+.more-links .open-look { font-weight: 600; color: var(--accent) }
+.nav .shop-link { color: var(--rust); font-weight: 650; gap: 4px }
+.shop-link .icon { width: 15px; height: 15px }
+@media(min-width:761px) {
+  .header .nav:has(.shop-link) { gap: clamp(14px,2.45vw,40px) }
+}
+@media(min-width:761px) and (max-width:1020px) {
+  .header .nav:has(.shop-link) { gap: clamp(12px,1.6vw,16px); font-size: 13px }
+  .nav:has(.shop-link) + .social-link span, .nav:has(.shop-link) + .social-link .diagonal { display: none }
+  .nav:has(.shop-link) + .social-link { border: 0; width: 44px; height: 44px; padding: 0; justify-content: center }
+}
 .portraits {
   width: min(33.5vw, calc(var(--spread) * .6), 548px); aspect-ratio: .81;
   position: relative; transform-origin: 50% 90%;

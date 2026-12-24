@@ -22,7 +22,7 @@ export default `<!doctype html>
   <link rel="apple-touch-icon" href="assets/brand/vannriti.png">
   <link rel="preload" href="assets/fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/cormorant-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
   <script defer src="site.js?v=6"></script>
   <script type="application/ld+json">
     {
@@ -70,7 +70,7 @@ export default `<!doctype html>
     </defs>
   </svg>
 
-  <a class="announcement" href="#online">{{announcement}}</a>
+  <a class="announcement" href="{{announcementLink}}">{{announcement}}</a>
   <header class="header">
     <div class="header-inner wrap">
       <a href="#top" class="brand" aria-label="Vannriti home">
@@ -78,6 +78,7 @@ export default `<!doctype html>
       </a>
       <nav class="nav" id="navigation" aria-label="Main">
         <a href="#collection">Collection</a>
+        {{shopLink}}
         {{reviewsLink}}
         <a href="#story">Our story</a>
         <a href="{{chart}}" data-size-guide>Size guide</a>

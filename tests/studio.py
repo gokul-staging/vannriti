@@ -48,6 +48,11 @@ def test(page):
     def axe(name):
         if not args.axe:
             return
+        # Test the settled colors, not a partially transparent frame of a reveal.
+        if name == 'published':
+            page.evaluate('document.fonts.ready')
+            page.wait_for_function("""() => [...document.querySelectorAll('.reveal.in-view, .welcome > *')]
+                .every(el => getComputedStyle(el).opacity === '1')""")
         if not page.evaluate('!!window.axe'):
             page.evaluate(args.axe.read_text())
         result = page.evaluate("""async () => (await window.axe.run(document,{
@@ -108,7 +113,7 @@ def test(page):
         messages = [r for r in original['reviews'] if r.get('kind')!='photo']
         photos = [r for r in original['reviews'] if r.get('kind')=='photo']
         axe('overview')
-        for key in ['collection','media','website','sizes','history','access','reviews']:
+        for key in ['collection','inventory','media','website','sizes','history','access','reviews']:
             nav(key)
             dom('h1').wait_for()
             dom('#progress').wait_for(state='hidden')
@@ -251,7 +256,7 @@ def test(page):
                 nav(key)
                 dom('#progress').wait_for(state='hidden')
                 checkwidth()
-            for key in ['overview', 'collection', 'website', 'sizes', 'history', 'access', 'reviews']:
+            for key in ['overview', 'collection', 'inventory', 'website', 'sizes', 'history', 'access', 'reviews']:
                 section(key)
             section('overview')
             act('edit:0')

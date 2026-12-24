@@ -1,8 +1,9 @@
-import {escape as e, originals, tones, siteFields} from '../supabase/functions/studio/catalog.mjs';
+import {escape as e, originals, tones, siteFields, stockFor, shopOrigin} from '../supabase/functions/studio/catalog.mjs';
 
 const paths={
   home:'M3 4h7v7H3zM14 4h7v4h-7zM3 15h7v5H3zM14 12h7v8h-7z',
   dress:'M9 3c0 4 6 4 6 0l4 2-3 6 5 9c-5 2-13 2-18 0l5-9-3-6zM8 11h8',
+  shop:'M5 8h14l1.5 13h-17ZM9 10V6a3 3 0 0 1 6 0v4',
   reviews:'M4 4h16v13h-9l-5 4v-4H4zM8 9h8m-8 4h5',
   photo:'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M16 8a1.4 1.4 0 1 0 .01 0',
   web:'M3 4h18v16H3zM3 9h18M10 9v11M6 6.5h.2',
@@ -33,7 +34,7 @@ const brand='<img class="brand" src="../assets/brand/wordmark.svg" alt="Vannriti
 export const btn=(act,text,symbol,cls='',attr='')=>`<button type="button" class="btn ${cls}" data-act="${e(act)}" ${attr}>${symbol?icon(symbol):''}${e(text)}</button>`;
 export const tool=(act,title,symbol,attr='')=>`<button type="button" class="tool" data-act="${e(act)}" title="${e(title)}" aria-label="${e(title)}" ${attr}>${icon(symbol)}</button>`;
 export const modalHead=title=>`<div class="modal-head"><h2 id="modalTitle">${e(title)}</h2>${tool('close','Close','close')}</div>`;
-const pages={overview:['home','Overview'],collection:['dress','Collection'],reviews:['reviews','Customer reviews'],media:['photo','Media library'],website:['web','Website'],sizes:['ruler','Size guide'],history:['history','Publish history'],access:['team','Team access']};
+const pages={overview:['home','Overview'],collection:['dress','Collection'],inventory:['shop','Stock & orders'],reviews:['reviews','Customer reviews'],media:['photo','Media library'],website:['web','Website'],sizes:['ruler','Size guide'],history:['history','Publish history'],access:['team','Team access']};
 const carat=icon('arrow','carat');
 const link=(title,cls='')=>`<a href="../" class="${cls}" target="_blank" rel="noopener">${title}${icon('external')}</a>`;
 export const roles={owner:'Owner',editor:'Editor'};
@@ -78,7 +79,7 @@ export function shell(state,preview) {
     <aside class="sidebar" id="sidebar">
       <div class="word"><a href="#" data-act="page:overview">${brand}</a><span>${flower} Studio ${flower}</span>${tool('menu','Close navigation','close')}</div>
       <nav aria-label="Studio">${Object.entries(pages).filter(([key])=>owner||key!=='access').map(([key,[symbol,label]],i)=>
-        (i===4?'<hr>':'')+`<button data-act="page:${key}" data-nav="${key}">${icon(symbol)}${label}</button>`).join('')}</nav>
+        (key==='website'?'<hr>':'')+`<button data-act="page:${key}" data-nav="${key}">${icon(symbol)}${e(label)}</button>`).join('')}</nav>
       <div class="sidebar-end">
         <img src="../assets/art/chintz.webp" alt="">
         <div class="account"><b>${initial(email)}</b><div><strong>${roles[state.account.role]}</strong><span title="${e(email)}">${e(email)}</span></div>${tool('signout','Sign out','exit')}</div>
@@ -137,7 +138,7 @@ export function dashboard(state,url) {
       <section class="shortcuts">
         <button data-act="page:collection">${icon('dress')}<span><strong>${counts(visible.length,'dress')}</strong><small>${looks.length-visible.length} hidden</small></span>${carat}</button>
         <button data-act="page:reviews">${icon('reviews')}<span><strong>${reviewCount} review${reviewCount===1?'':'s'}</strong><small>${photoCount?photoCount+' customer photo'+(photoCount===1?'':'s'):reviews.length?'Manage screenshots':'Add a screenshot'}</small></span>${carat}</button>
-        <button data-act="page:website">${icon('web')}<span><strong>Website</strong><small>Banner, story &amp; links</small></span>${carat}</button>
+        <button data-act="page:inventory">${icon('shop')}<span><strong>Stock &amp; orders</strong><small>${state.catalog.site.ordersOpen?'Orders open':'Orders paused'} · Edit sizes</small></span>${carat}</button>
       </section>
     </div>
     <div class="section-heading collection-head"><h2>Collection</h2>${navButton('collection','Manage all')}</div>
@@ -158,6 +159,32 @@ export function collection({looks},url) {
       ${reorder('looks',i,looks.length)}${tool('edit:'+i,'Edit '+(l.name||'dress'),'edit')}
     </div>`).join('') || '<p>Add a dress to start your collection.</p>'}</div>`;
 }
+export function sizeOptions(catalog,i){
+  const l=catalog.looks[i], active=stockFor(l,catalog.sizes);
+  return `<div class="size-options" role="group" aria-label="${title(l)} availability">${catalog.sizes.map(([value],j)=>{
+    const size=value.trim(),on=active.includes(size);
+    return `<button type="button" data-act="stock:${i}:${j}" aria-pressed="${on}" aria-label="${title(l)} size ${e(size)} available" ${size?'':'disabled'}>
+      <strong>${e(size||'—')}</strong><span>${on?'Available':'Sold out'}</span></button>`;
+  }).join('')}</div>
+  <p class="stock-override" ${l.status==='live'?'hidden':''}>Only dresses marked Visible can take orders. These sizes will be saved for later.</p>`;
+}
+export function inventory(catalog,url){
+  const {looks,site:s}=catalog;
+  return heading('Stock','& orders','Tap a size to switch between available and sold out. Publish to update the shop.',
+    btn('test-shop','Test shop','eye','ghost'))+
+    `<section class="panel shop-switch">
+      <div><h2>Instagram orders</h2><p id="order-help">${orderHelp(s.ordersOpen)}</p>
+      <a class="text-original" target="_blank" rel="noopener noreferrer" href="${shopOrigin}/">shop.vannriti.app ${icon('external')}</a></div>
+      <label class="order-toggle"><input type="checkbox" role="switch" aria-describedby="order-help" data-field="site.ordersOpen" ${s.ordersOpen?'checked':''}><span>Open orders</span></label>
+    </section>
+    <div class="section-heading collection-head"><h2>Availability by size</h2>${navButton('sizes','Size guide')}</div>
+    <div class="stock-list panel">${looks.map((l,i)=>`<section class="stock-row">
+      <button class="piece-main" data-act="edit:${i}">${art(l,url,'mini')}<span><strong>${title(l)}</strong><small>${l.status==='live'?e(l.colour):pill(l.status)}</small></span></button>
+      <div class="size-settings">${sizeOptions(catalog,i)}</div>
+    </section>`).join('')||'<p>Add a dress in Collection first.</p>'}</div>
+    <p class="hint">Customers send a request to @${e(s.instagram)}. Confirm availability and pricing in the DM. When a size sells out, mark it here and publish.</p>`;
+}
+export const orderHelp=open=>open?'Publishing will enable requests for available sizes and show shop links in the lookbook.':'Orders are paused in this draft. Test the shop privately or turn this on and publish when you’re ready.';
 function photoInput(label,path,src,url,mode) {
   return `<div class="upload ${mode}" data-drop="${path}" data-mode="${mode}">
     <strong>${e(label)}</strong>
@@ -175,6 +202,7 @@ export function dress(catalog,i,url) {
     ${heading('Edit',l.name||'new dress','Changes stay private until you publish.',btn('page:collection','Done','check','primary'))}
     <div class="columns">
       <div class="column">
+      ${panel('Size availability',`<div class="size-settings">${sizeOptions(catalog,i)}</div><p class="hint">Tap a size to change its status.</p>`,navButton('inventory','All stock'))}
       ${panel('Dress details',`<div class="form-grid">
         ${f('Dress name','name',{max:32})}
         ${select('Visibility',p+'status',l.status,{live:'Visible',hidden:'Hidden',soon:'Coming soon',sold:'Sold out'})}
@@ -263,7 +291,7 @@ export function website({site:s}) {
       f('Second silhouette','sleevelessLabel')+f('Description','sleevelessDetail'))}
     </div><div class="column">
     ${panel('Our story',f('First paragraph','story',5)+f('Second paragraph','storyEnd',4))}
-    ${panel('Launch & links',f('Heading','online')+f('Italic heading','onlineEm')+f('Opening message','onlineNote',3)+f('Instagram username','instagram')+f('Shipping & returns','shipping',4))}
+    ${panel('Launch & links','<p class="hint">When orders are open, shop links replace the coming soon announcement and launch message.</p>'+f('Heading','online')+f('Italic heading','onlineEm')+f('Opening message','onlineNote',3)+f('Instagram username','instagram')+f('Shipping & returns','shipping',4))}
     </div></div>`;
 }
 export function sizes({sizes,site}) {
@@ -272,7 +300,7 @@ export function sizes({sizes,site}) {
     ${sizes.map((row,i)=>`<tr>${row.map((v,j)=>`<td><input aria-label="${['Size','Bust','Waist','Hip'][j]} row ${i+1}" maxlength="${j?14:10}" data-field="sizes.${i}.${j}" value="${e(v)}"></td>`).join('')}<td>${tool('remove:sizes:'+i,'Remove size '+row[0],'trash',sizes.length===1?'disabled':'')}</td></tr>`).join('')}</tbody></table></div>
     ${btn('add-size','Add size','plus','ghost')}
     ${field('Measuring instructions','site.measurements',site.measurements,{max:350,area:3})}
-    <p class="hint">Editing measurements hides the original chart download so visitors always see the current sizes.</p>`)}
+    <p class="hint">New and renamed sizes start sold out on every dress. Set availability in Stock &amp; orders. Editing measurements hides the original chart download.</p>`)}
   `;
 }
 export function access(team) {
