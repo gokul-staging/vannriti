@@ -90,7 +90,7 @@ def check_finder(page, args, label):
         assert card.evaluate("img => [img.naturalWidth, img.naturalHeight]") == [1080, 1350]
         assert finder.locator(".see-match").get_attribute("href") == "#" + slug
         assert finder.locator(".save-card").get_attribute("href").endswith("/" + slug + ".jpg")
-        assert finder.evaluate("el => el.scrollWidth <= el.clientWidth")
+        assert finder.evaluate("el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight")
         if i == 0:
             issues += scan(page, args.axe, label + " matched look")
             with page.expect_download() as download:

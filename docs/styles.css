@@ -320,12 +320,12 @@ thead th { font-size: .87em; background: #fae9d7; text-transform: uppercase; let
 /* Two silhouettes, then two of the original cotton prints. */
 .finder {
   --finder-pad: clamp(24px,3.5vw,54px);
-  background: #fff8eb; padding: 42px var(--finder-pad) 50px;
+  background: #fff8eb; padding: 42px var(--finder-pad) 0;
   width: 556px; overflow-x: hidden;
 }
 .finder::after {
   content: ""; display: block; background: #f8e9d2 url("assets/art/selvedge.svg") center / auto 100% repeat-x;
-  height: 21px; margin: 38px calc(-1 * var(--finder-pad)) -50px;
+  height: 21px; margin: 38px calc(-1 * var(--finder-pad)) 0;
 }
 .finder-back { position: absolute; left: 12px; top: 12px; border: none; color: var(--rust) }
 .finder .eyebrow { font: 600 11px/1.4 var(--sans); letter-spacing: .18em; gap: 12px; justify-content: center; margin: 0 0 16px }
@@ -556,7 +556,7 @@ thead th { font-size: .87em; background: #fae9d7; text-transform: uppercase; let
   .panel { padding: 34px 17px 24px }
   .panel .close { top: 4px; right: 4px }
   .panel p { margin: 18px auto 8px; font-size: 14px }
-  .finder { --finder-pad: min(8vw, 48px); padding: 36px var(--finder-pad) 50px }
+  .finder { --finder-pad: min(8vw, 48px); padding: 36px var(--finder-pad) 0 }
   .finder-back { top: 4px; left: 4px }
   .finder h2:not(.eyebrow) { font-size: clamp(32px,9.3vw,52px) }
   .choices { margin-top: 26px; gap: 10% }
