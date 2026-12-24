@@ -4,7 +4,7 @@ import {btn,icon,tool,modalHead,when} from './ui.js';
 import {normalize,publicCatalog,cardFields,media,uploadPath,collectionHeading,postLink} from '../supabase/functions/studio/catalog.mjs';
 import {withPrivateItems} from '../supabase/functions/studio/reconcile.mjs';
 import {renderSite} from '../supabase/functions/studio/render.mjs';
-import {remember,clearImages,cropImage,generateCard,src,pending} from './images.js';
+import {remember,clearImages,cropImage,generateCard,loadImage,src,pending} from './images.js';
 
 const $=(s,el=document)=>el.querySelector(s);
 const app=$('#app'),modal=$('#modal'),picker=$('#filePicker'),progress=$('#progress');
@@ -141,12 +141,13 @@ async function route(name,index=0,keep=false) {
     access:()=>UI.access(team),media:()=>UI.library(catalog,src)
   };
   work.innerHTML=pages[name]();
-  $('.crumb b').textContent=keys[name];
+  const pageTitle=name==='review'&&catalog.reviews[index]?.kind==='photo'?'Customer photo':keys[name];
+  $('.crumb b').textContent=pageTitle;
   for(const button of document.querySelectorAll('[data-nav]')) {
     if(button.dataset.nav===({edit:'collection',review:'reviews'}[name]||name))button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   }
-  document.title=keys[name]+' · Vannriti Studio';
+  document.title=pageTitle+' · Vannriti Studio';
   if(!keep) work.focus({preventScroll:true});
   scrollTo({top:keep?currentTop:0,behavior:'instant'});
   sync();
@@ -184,10 +185,10 @@ function addLook() {
   changed();
   return route('edit',a.length-1);
 }
-function addReview() {
+function addReview(kind='message') {
   const a=state.catalog.reviews;
-  if(a.length>=60) throw new Error('You can add up to 60 reviews.');
-  a.push({id:'review-'+crypto.randomUUID(),text:'',label:'',look:'',confirmed:false,visible:false,image:''});
+  if(a.length>=60) throw new Error('You can add up to 60 reviews and customer photos in total.');
+  a.push({id:'review-'+crypto.randomUUID(),kind,text:'',excerpt:'',label:'',look:'',confirmed:false,visible:false,image:''});
   changed();
   return route('review',a.length-1);
 }
@@ -202,7 +203,7 @@ function move(group,from,to) {
 async function remove(group,index) {
   const catalog=state.catalog;
   if(group==='sizes'&&catalog.sizes.length===1) return;
-  const name={looks:'dress',sizes:'size',reviews:'review'}[group];
+  const name={looks:'dress',sizes:'size',reviews:catalog.reviews[index]?.kind==='photo'?'customer photo':'review'}[group];
   if(!confirm('Remove this '+name+' from the draft? The live site only changes after publishing.'))return;
   const [removed]=catalog[group].splice(index,1);
   if(group==='looks') for(const r of catalog.reviews.filter(r=>r.look===removed.id)) {r.look='';r.visible=false;}
@@ -218,7 +219,13 @@ async function crop(file,path,mode) {
     } else {
       const {object,prop}=fieldRef(path);
       object[prop]=key;
-      if (mode==='review'){object.confirmed=false;object.visible=false;}
+      if (mode==='review'){
+        object.confirmed=false;object.visible=false;
+        delete object.width;delete object.height;
+        loadImage(src(key)).then(image=>{
+          if(object.image===key){object.width=image.naturalWidth;object.height=image.naturalHeight;}
+        }).catch(()=>{});
+      }
     }
     changed();redraw();
     toast('Image prepared. Save your draft or preview to publish.');
@@ -291,7 +298,10 @@ async function preview() {
   // Static links and fonts resolve exactly as in the production lookbook.
   html=html.replace('<head>','<head><base href="'+new URL('../',location.href).href+'">');
   for(const path of media(catalog)) if(src(path).startsWith('blob:')) html=html.replaceAll(path,src(path));
-  const text=catalog.looks.length+(catalog.looks.length===1?' dress · ':' dresses · ')+catalog.reviews.length+(catalog.reviews.length===1?' review':' reviews');
+  const messages=catalog.reviews.filter(r=>r.kind!=='photo').length;
+  const photos=catalog.reviews.length-messages;
+  const text=catalog.looks.length+(catalog.looks.length===1?' dress · ':' dresses · ')+messages+(messages===1?' review':' reviews')+
+    (photos?' · '+photos+(photos===1?' photo':' photos'):'');
   modal.className='preview-dialog';
   modal.innerHTML=`<div class="preview-bar">${tool('close','Back to editing','back')}
     <div><h2 id="modalTitle">Preview</h2><small>${text}</small></div>
@@ -374,6 +384,17 @@ async function handle(action,target) {
     case 'edit':case 'review':await route(key,Number(a));break;
     case 'new':await addLook();break;
     case 'new-review':await addReview();break;
+    case 'new-photo':await addReview('photo');break;
+    case 'move-note':{
+      const list=state.catalog.reviews,from=Number(a);
+      const group=list.map((item,i)=>item.kind===list[from].kind?i:-1).filter(i=>i>=0);
+      const to=group[group.indexOf(from)+Number(b)];
+      if(to!==undefined) {
+        [list[from],list[to]]=[list[to],list[from]];
+        changed();await redraw();
+      }
+      break;
+    }
     case 'add-size':
       if(state.catalog.sizes.length>=20) throw new Error('You can add up to 20 sizes.');
       state.catalog.sizes.push(['','','','']);changed();await redraw();$('tbody tr:last-child input').focus();break;

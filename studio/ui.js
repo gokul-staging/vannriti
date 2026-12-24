@@ -119,7 +119,9 @@ export function dashboard(state,url) {
   const visible=looks.filter(l=>l.status!=='hidden');
   const lead=visible[0]||looks[0];
   const i=looks.indexOf(lead);
-  const reviewCount=reviews.filter(r=>r.visible&&r.confirmed&&r.image&&(!r.look||visible.some(l=>l.id===r.look))).length;
+  const published=reviews.filter(r=>r.visible&&r.confirmed&&r.image&&(!r.look||visible.some(l=>l.id===r.look)));
+  const reviewCount=published.filter(r=>r.kind!=='photo').length;
+  const photoCount=published.length-reviewCount;
   return `${heading('Your','lookbook','Manage the pieces and stories on Vannriti.',btn('new','Add dress','plus','primary'))}
     <div class="overview-grid">
       <div class="feature" style="--wash:${tones[lead?.tone||'teal'][1]};--accent:${tones[lead?.tone||'teal'][0]}">
@@ -134,7 +136,7 @@ export function dashboard(state,url) {
       </div>
       <section class="shortcuts">
         <button data-act="page:collection">${icon('dress')}<span><strong>${counts(visible.length,'dress')}</strong><small>${looks.length-visible.length} hidden</small></span>${carat}</button>
-        <button data-act="page:reviews">${icon('reviews')}<span><strong>${reviewCount} review${reviewCount===1?'':'s'}</strong><small>${reviews.length?'Manage screenshots':'Add a screenshot'}</small></span>${carat}</button>
+        <button data-act="page:reviews">${icon('reviews')}<span><strong>${reviewCount} review${reviewCount===1?'':'s'}</strong><small>${photoCount?photoCount+' customer photo'+(photoCount===1?'':'s'):reviews.length?'Manage screenshots':'Add a screenshot'}</small></span>${carat}</button>
         <button data-act="page:website">${icon('web')}<span><strong>Website</strong><small>Banner, story &amp; links</small></span>${carat}</button>
       </section>
     </div>
@@ -202,31 +204,53 @@ export function dress(catalog,i,url) {
 }
 export function reviews(catalog,url) {
   const list=catalog.reviews;
-  return `${heading('Customer','reviews','Share customer screenshots with their permission. The section appears after the first review is published.',btn('new-review','Add review','plus','primary'))}
-    ${list.length?`<div class="tiles review-tiles">${list.map((r,i)=>`<article class="review-tile">
-      <button class="review-open" data-act="review:${i}">${r.image?`<img src="${e(url(r.image))}" alt="Review screenshot">`:icon('photo')}
-      <strong>${e(r.label||catalog.looks.find(l=>l.id===r.look)?.name||'Review '+(i+1))}</strong>
-      <span>${e(r.text||'Edit screenshot')}</span></button>
-      <div class="between">${pill(r.visible&&r.image&&r.confirmed&&(!r.look||catalog.looks.some(l=>l.id===r.look&&l.status!=='hidden'))?'live':'hidden')}${reorder('reviews',i,list.length)}</div>
-    </article>`).join('')}</div>`:
-    `<div class="empty panel"><div class="envelope">${icon('mail')}${flower}</div><h2>Your first review</h2>
-    <p>Upload a screenshot of a message from a customer. Crop away names, photos and personal details before sharing.</p>
-    ${btn('new-review','Upload a screenshot','upload','primary')}</div>`}`;
+  const groups=[['message','In your words','Add review','new-review'],['photo','Through your lens','Add photo','new-photo']];
+  const actions=`<div class="review-tools">${btn('new-review','Add review','plus','primary')}${btn('new-photo','Add photo','photo','ghost')}</div>`;
+  return heading('Customer','reviews','Messages and customer photos appear separately on the website. The arrows change their order.',actions)+
+    groups.map(([kind,group,add,action])=>{
+      const rows=list.map((r,i)=>({r,i})).filter(({r})=>(r.kind||'message')===kind);
+      const isPhoto=kind==='photo';
+      const title=`<div class="section-heading collection-head"><h2>${e(group)}</h2><small>${rows.length} ${isPhoto?'photo':'message'}${rows.length!==1?'s':''}</small></div>`;
+      if(!rows.length)return title+`<div class="empty panel"><div class="envelope">${icon(isPhoto?'photo':'mail')}${flower}</div>
+        <h2>${isPhoto?'Customer photos':'Your first review'}</h2>
+        <p>${isPhoto?'Share photos from your customers with their permission.':'Upload a screenshot and check the details before sharing.'}</p>
+        ${btn(action,isPhoto?add:'Upload a screenshot','upload','primary')}</div>`;
+      return title+`<div class="tiles review-tiles">${rows.map(({r,i},j)=>{
+        const dress=catalog.looks.find(l=>l.id===r.look);
+        const visible=r.visible&&r.image&&r.confirmed&&(!r.look||dress?.status!=='hidden');
+        const label=r.label||dress?.name||(isPhoto?'Customer photo':'Review');
+        return `<article class="review-tile">
+          <button class="review-open" data-act="review:${i}">${r.image?`<img loading="lazy" src="${e(url(r.image))}" alt="${isPhoto?'Customer photo':'Review screenshot'}">`:icon('photo')}
+          <strong>${e(label)}<small>${String(j+1).padStart(2,'0')}</small></strong>
+          <span>${e(r.excerpt||r.text||(isPhoto?'Edit photo':'Edit screenshot'))}</span></button>
+          <div class="between">${pill(visible?'live':'hidden')}<div class="reorder">
+            ${tool('move-note:'+i+':-1','Move earlier','up',j?'':'disabled')}
+            ${tool('move-note:'+i+':1','Move later','down',j===rows.length-1?'disabled':'')}
+            ${tool('review:'+i,'Edit '+label,'edit')}
+          </div></div>
+        </article>`;
+      }).join('')}</div>`;
+    }).join('');
 }
 export function review(catalog,i,url) {
-  const r=catalog.reviews[i],p='reviews.'+i+'.';
+  const r=catalog.reviews[i],p='reviews.'+i+'.',photo=r.kind==='photo';
+  const caption=photo?'Customer photo':'Customer message';
+  const note=photo?'For “Through your lens”.':'For “In your words”.';
   return `<div class="return">${btn('page:reviews','Customer reviews','back','link-btn')}</div>
-    ${heading('Review','screenshot','A hidden review stays in your private draft.',btn('page:reviews','Done','check','primary'))}
+    ${heading(photo?'Customer':'Review',photo?'photo':'screenshot',note+' Changes stay private until you publish.',btn('page:reviews','Done','check','primary'))}
     <div class="columns">
-    ${panel('Screenshot',photoInput('Customer message',p+'image',r.image,url,'review')+'<p class="hint">Crop out phone numbers, addresses, profile photos and order details. Published files can remain in Git history.</p>')}
-    ${panel('Review details',
-      select('Dress (optional)',p+'look',r.look,{'':'No dress tag',...Object.fromEntries(catalog.looks.map(l=>[l.id,l.name]))})+
+    ${panel(photo?'Photograph':'Screenshot',photoInput(caption,p+'image',r.image,url,'review')+
+      (r.image?`<a class="text-original" href="${e(url(r.image))}" target="_blank" rel="noopener">Open full image ${icon('external')}</a>`:'')+
+      '<p class="hint">Check for personal information before sharing. Public images may remain in Git history.</p>')}
+    ${panel(photo?'Photo details':'Review details',
+      select('Dress (optional)',p+'look',r.look,{'':'No dress tag',...Object.fromEntries(catalog.looks.map(l=>[l.id,l.name||'Untitled dress']))})+
       field('Credit (optional)',p+'label',r.label,{max:48,placeholder:'First name or initials'})+
-      field('Review text (optional)',p+'text',r.text,{area:5,max:1000,help:'Transcribe the visible message for people using a screen reader.'})+
-      tick('I have permission to share this screenshot and have removed private information.',p+'confirmed',r.confirmed,!r.image)+
+      field(photo?'Describe the photo':'Customer message',p+'text',r.text,{area:photo?3:5,max:1000,help:photo?'Describe the outfit for people using a screen reader.':'Transcribe the customer’s own words for people using a screen reader.'})+
+      (photo?'':field('Featured quote (optional)',p+'excerpt',r.excerpt||'',{area:3,max:180,help:'Copy a phrase from the message above. Leave blank to use the message or its opening lines.'}))+
+      tick('I have permission to publish this file and have checked all visible details.',p+'confirmed',r.confirmed,!r.image)+
       tick('Show on the website when published',p+'visible',r.visible,!r.confirmed||!r.image)+
-      '<p class="hint">Add a screenshot and confirm permission to enable sharing. Reviews tagged to a hidden dress also stay hidden.</p>'+
-      btn('remove:reviews:'+i,'Remove review','trash','link-btn danger'))}
+      '<p class="hint">Add an image and confirm permission to enable sharing. Items tagged to a hidden dress also stay hidden.</p>'+
+      btn('remove:reviews:'+i,photo?'Remove photo':'Remove review','trash','link-btn danger'))}
     </div>`;
 }
 export function website({site:s}) {
@@ -270,7 +294,7 @@ export function library(catalog,url) {
   const entries = catalog.looks.flatMap((l,i)=>[
     [l.photo,l.name,'Model','edit:'+i],[l.detail,l.name,'Fabric','edit:'+i],
     ...l.extra.map(x=>[x.src,l.name,'Gallery','edit:'+i])
-  ]).concat(catalog.reviews.map((r,i)=>[r.image,r.label||'Review '+(i+1),'Review','review:'+i])).filter(x=>x[0]);
+  ]).concat(catalog.reviews.map((r,i)=>[r.image,r.label||catalog.looks.find(l=>l.id===r.look)?.name||'Customer',r.kind==='photo'?'Customer photo':'Review','review:'+i])).filter(x=>x[0]);
   return `${heading('Media','library',entries.length+' photos in your current draft. Select a photo to edit it in context.')}
     <div class="tiles media-grid">${entries.map(([src,name,kind,action])=>`<button class="tile" data-act="${action}"><img src="${e(url(src))}" alt="">
     <span class="tile-text"><span><strong>${e(name)}</strong><small>${kind}</small></span>${icon('edit')}</span></button>`).join('')}</div>`;

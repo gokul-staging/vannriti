@@ -8,7 +8,8 @@ import {normalize,media,publicCatalog} from '../supabase/functions/studio/catalo
 import {base,Publisher,prepare,encode,decode,imagePath,maxFile} from '../supabase/functions/studio/publisher.mjs';
 
 const file = path => readFile(new URL('../docs/'+path,import.meta.url));
-const catalog = JSON.parse(await file('catalog.json'));
+const published = JSON.parse(await file('catalog.json'));
+const catalog = {...published,reviews:[]};
 const copy = ()=>structuredClone(catalog);
 const photo = new Uint8Array(await file('assets/looks/kumkum.webp'));
 const upload = await imagePath(photo);
@@ -22,14 +23,33 @@ const send = (handler,action,payload={},headers={})=>handler(new Request(
 const review = {id:'review-1',image:upload,text:'Sample text',label:'Test',look:'',confirmed:true,visible:true};
 
 test('the committed site is the same as the server renderer and has no admin dependency',async()=>{
-  const {files}=prepare(catalog);
+  const {files}=prepare(published);
   for(const [path,content] of Object.entries(files)) assert.equal((await file(path.slice(5))).toString(),content);
   assert.doesNotMatch(files['docs/index.html'],/supabase|studio\.js|admin\//i);
   const cfg=JSON.parse(await file('admin/setup.json'));
   assert.deepEqual(Object.keys(cfg).sort(),['google','publishable','url']);
   assert.match(cfg.publishable,/^sb_publishable_[a-zA-Z0-9_-]+$/);
   assert.match(cfg.url,/^https:\/\/[a-z0-9]{20}\.supabase\.co$/);
-  for(const path of media(catalog)) assert.ok((await file(path)).length);
+  for(const path of media(published)) {
+    const bytes=await file(path);
+    assert.ok(bytes.length);
+    if(path.startsWith('assets/uploads/'))assert.equal(await imagePath(bytes),path);
+  }
+});
+
+test('review photos and messages stay separate and extracts must appear in the original',()=>{
+  const data=copy();
+  data.reviews=[{...review,kind:'photo',text:'Customer outfit'}];
+  const onlyPhoto=prepare(data).files['docs/index.html'];
+  assert.match(onlyPhoto,/class="photo-roll"/);
+  assert.doesNotMatch(onlyPhoto,/class="customer-note"/);
+  data.reviews.push({...review,id:'review-2',kind:'message',excerpt:'unrelated text'});
+  assert.throws(()=>prepare(data),/featured quote/);
+  data.reviews[1].excerpt='Sample';
+  assert.match(prepare(data).files['docs/index.html'],/class="customer-note"/);
+  data.reviews.forEach(r=>r.visible=false);
+  const hidden=prepare(data).files['docs/index.html'];
+  assert.doesNotMatch(hidden,/href="#reviews"|class="photo-roll"|class="customer-note"/);
 });
 
 test('the static documents omit hidden material and reviews tied to a hidden dress',()=>{

@@ -292,36 +292,103 @@ function controls(region, surface, step) {
 controls($('.showcase'), $('.portal-window'), delta => showLook(selected + delta));
 controls(gallery, $('.gallery-stage'), delta => showPhoto(photoIndex + delta));
 
-const reviews = $('.review-strip');
+// Customer messages and photographs stay separate. Each opens the exact
+// original, and the carousel never advances while someone is reading.
+const reviews = $('#reviews');
 if (reviews) {
   const viewer = $('.review-viewer');
-  const controls = $('.review-controls');
-  const sizeReviews = () => {
-    const overflow = reviews.scrollWidth > reviews.clientWidth + 1;
-    if (controls) controls.hidden = !overflow;
-    reviews.tabIndex = overflow ? 0 : -1;
-  };
-  sizeReviews();
-  if ('ResizeObserver' in window) new ResizeObserver(sizeReviews).observe(reviews);
-  else window.addEventListener('resize', sizeReviews);
-  all('a', reviews).forEach(link => link.addEventListener('click', event => {
-    if (event.metaKey || event.ctrlKey) return;
-    event.preventDefault();
-    const image = $('img', link).cloneNode();
-    image.loading = 'eager';
-    $('div', viewer).replaceChildren(image);
-    openPanel(viewer);
-  }));
-  all('.review-controls button').forEach((button, i) => {
-    button.onclick = () => {
-      const direction = i === 0 ? -1 : 1;
-      const max = reviews.scrollWidth - reviews.clientWidth;
-      const step = $('figure', reviews).offsetWidth + 24;
-      let next = reviews.scrollLeft + direction * step;
-      if (i === 0 && reviews.scrollLeft < 2) next = max;
-      if (i === 1 && reviews.scrollLeft >= max - 2) next = 0;
-      reviews.scrollTo({left: next, behavior: motion.matches ? 'smooth' : 'instant'});
+  const notes = all('.customer-note', reviews);
+  const messages = all('[data-view="message"]', reviews);
+  const photos = all('[data-view="photo"]', reviews);
+  const book = $('.review-book', reviews);
+  const roll = $('.photo-roll', reviews);
+  const indicator = $('.review-controls', reviews);
+  let currentNote = 0;
+  let viewing = [], viewingIndex = 0;
+  function showNote(index) {
+    currentNote = wrap(index,notes.length);
+    notes.forEach((item,i) => {
+      item.hidden = i !== currentNote;
+    });
+    if (indicator) {
+      $('.review-progress b', indicator).textContent = count(currentNote + 1);
+      $('.progress-thread', indicator).style.setProperty('--complete', (currentNote / (notes.length - 1) * 100)+'%');
+    }
+  }
+  function bindArrows(container,step) {
+    $('.prev',container).onclick = () => step(-1);
+    $('.next',container).onclick = () => step(1);
+  }
+  if (indicator) {
+    book.classList.add('ready');
+    indicator.hidden = false;
+    showNote(0);
+    const turn = delta => {
+      const focusMoved = notes[currentNote].contains(document.activeElement);
+      showNote(currentNote + delta);
+      if(focusMoved) messages[currentNote].focus({preventScroll:true});
     };
+    bindArrows(indicator,turn);
+    controls(book,$('.review-strip',book),turn);
+  }
+  if (roll) {
+    const arrows = $('.album-arrows',reviews);
+    function resizeRoll() {
+      const overflow = roll.scrollWidth > roll.clientWidth + 2;
+      arrows.hidden = !overflow;
+      roll.tabIndex = overflow ? 0 : -1;
+    }
+    resizeRoll();
+    if ('ResizeObserver' in window) {
+      const observer = new ResizeObserver(resizeRoll);
+      observer.observe(roll);
+      photos.forEach(photo=>observer.observe(photo));
+    } else window.addEventListener('resize', resizeRoll);
+    photos.forEach(photo=>$('img',photo).addEventListener('load',resizeRoll));
+    bindArrows(arrows,delta=>{
+      const max = roll.scrollWidth-roll.clientWidth;
+      const cards = all('.snapshot',roll);
+      const first = cards[0].offsetLeft;
+      const stops = [0,...cards.slice(1).map(photo=>Math.min(max,photo.offsetLeft-first)),max];
+      const left = delta===1 ? stops.find(x=>x>roll.scrollLeft+3)??0 :
+        stops.reverse().find(x=>x<roll.scrollLeft-3)??max;
+      roll.scrollTo({left,behavior:motion.matches?'smooth':'instant'});
+    });
+  }
+  function viewOriginal(index) {
+    viewingIndex = wrap(index,viewing.length);
+    const source = viewing[viewingIndex];
+    const image = $('img',source).cloneNode();
+    image.loading = 'eager';
+    $('.review-full',viewer).replaceChildren(image);
+    $('.viewer-title',viewer).textContent = source.dataset.title;
+    $('.original-link',viewer).href = source.href;
+    const kind = viewing===messages?'Message':'Photo';
+    $('.viewer-actions span',viewer).textContent = kind+' '+count(viewingIndex+1)+' / '+count(viewing.length);
+    all('.viewer-actions button',viewer).forEach(button=>button.hidden=viewing.length===1);
+    viewer.setAttribute('aria-label',kind+' · '+source.dataset.title);
+    if(!viewer.open)openPanel(viewer);
+  }
+  for (const group of [messages,photos]) group.forEach((link,i)=>{
+    const open = event => {
+      if(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      viewing=group;
+      viewOriginal(i);
+    };
+    link.setAttribute('aria-haspopup','dialog');
+    link.addEventListener('click',open);
+    if(group===messages) {
+      const textLink = $('.read-note',notes[i]);
+      textLink.setAttribute('aria-haspopup','dialog');
+      textLink.addEventListener('click',open);
+    }
+  });
+  const step = delta => { if(viewing.length>1) viewOriginal(viewingIndex+delta); };
+  bindArrows(viewer,step);
+  controls(viewer,$('.review-full',viewer),step);
+  viewer.addEventListener('close',()=>{
+    $('.review-full',viewer).replaceChildren();
   });
 }
 

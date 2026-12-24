@@ -102,7 +102,11 @@ def test(page):
         axe('preview-login')
         start()
         original = live()
-        assert len(original['looks']) == 4 and not original['reviews']
+        assert len(original['looks']) == 4
+        n = len(original['reviews'])
+        path = 'reviews.'+str(n)+'.'
+        messages = [r for r in original['reviews'] if r.get('kind')!='photo']
+        photos = [r for r in original['reviews'] if r.get('kind')=='photo']
         axe('overview')
         for key in ['collection','media','website','sizes','history','access','reviews']:
             nav(key)
@@ -110,34 +114,50 @@ def test(page):
             dom('#progress').wait_for(state='hidden')
             checkwidth()
             axe(key)
+        assert dom('.review-tile').count()==n
+        shot('reviews-list')
+        if len(messages)>1 and photos:
+            initial = [r['image'] for r in messages]
+            act('move-note:0:1')
+            assert dom('.review-open img').first.get_attribute('src').endswith(initial[1])
+            act('move-note:0:1')
+            act('review:0')
+            assert field('reviews.0.text').input_value()==messages[0]['text']
+            shot('message-edit')
+            nav('reviews')
+            firstPhoto = original['reviews'].index(photos[0])
+            act('review:'+str(firstPhoto))
+            assert field('reviews.'+str(firstPhoto)+'.text').input_value()==photos[0]['text']
+            shot('photo-edit')
+            nav('reviews')
         act('new-review')
-        upload('reviews.0.image', 'brand/size-chart.png', 'review', 'crop')
-        field('reviews.0.label').fill('Local test')
-        field('reviews.0.text').fill('Example screenshot for testing only.')
-        field('reviews.0.look').select_option('panithuli')
-        assert field('reviews.0.visible').is_disabled()
-        field('reviews.0.confirmed').check()
-        field('reviews.0.visible').check()
-        field('reviews.0.confirmed').uncheck()
-        assert field('reviews.0.visible').is_disabled() and not field('reviews.0.visible').is_checked()
-        field('reviews.0.confirmed').check()
-        field('reviews.0.visible').check()
-        act('crop:reviews.0.image:review')
+        upload(path+'image', 'brand/size-chart.png', 'review', 'crop')
+        field(path+'label').fill('Local test')
+        field(path+'text').fill('Example screenshot for testing only.')
+        field(path+'look').select_option('panithuli')
+        assert field(path+'visible').is_disabled()
+        field(path+'confirmed').check()
+        field(path+'visible').check()
+        field(path+'confirmed').uncheck()
+        assert field(path+'visible').is_disabled() and not field(path+'visible').is_checked()
+        field(path+'confirmed').check()
+        field(path+'visible').check()
+        act('crop:'+path+'image:review')
         dom('.apply-crop').click()
         dom('.crop-dialog[open]').wait_for(state='hidden')
-        assert not field('reviews.0.confirmed').is_checked()
-        assert not field('reviews.0.visible').is_checked()
+        assert not field(path+'confirmed').is_checked()
+        assert not field(path+'visible').is_checked()
         save()
         assert live() == original
         start()
         f = preview()
-        assert f.locator('#reviews').count() == 0
+        assert f.locator('.customer-note').count() == len(messages)
         act('close')
         nav('reviews')
-        act('review:0')
-        assert field('reviews.0.label').input_value() == 'Local test'
-        field('reviews.0.confirmed').check()
-        field('reviews.0.visible').check()
+        act('review:'+str(n))
+        assert field(path+'label').input_value() == 'Local test'
+        field(path+'confirmed').check()
+        field(path+'visible').check()
         print('Private review, consent, recropping and draft reload passed', flush=True)
 
         nav('collection')
@@ -175,18 +195,19 @@ def test(page):
         f.locator('.gallery .next').click()
         assert f.locator('.gallery-frame img').get_attribute('alt') == 'Test gallery photo'
         f.locator('.gallery .close').click()
-        f.locator('.review-strip a').click()
+        assert f.locator('.customer-note').count() == len(messages)+1
+        f.locator('.review-strip .message-image').first.click()
         f.locator('.review-viewer[open]').wait_for()
         f.locator('.review-viewer .close').click()
         assert live() == original
         publish()
         updated = live()
-        assert len(updated['looks']) == 5 and len(updated['reviews']) == 1
+        assert len(updated['looks']) == 5 and len(updated['reviews']) == n+1
         assert updated['sizes'][0][1] == '30–32'
         print('New dress, generated card, gallery, review lightbox, sizing and publishing passed', flush=True)
         page.goto(url+'/')
         dom('.review-strip').scroll_into_view_if_needed()
-        assert dom('.review-strip img').evaluate('e=>e.decode().then(()=>e.naturalWidth)') > 0
+        assert dom('.message-image img').first.evaluate('e=>e.decode().then(()=>e.naturalWidth)') > 0
         assert dom('.size-panel [download]').count() == 0
         assert dom('.look').count() == 5
         assert dom('#featured img').evaluate('e=>e.decode().then(()=>e.naturalWidth)') > 0
@@ -218,7 +239,7 @@ def test(page):
         act('restore:1')
         dom('.tiles').wait_for()
         f = preview()
-        assert f.locator('#reviews').count() == 0 and f.locator('.look').count() == 4
+        assert f.locator('.customer-note').count() == len(messages) and f.locator('.look').count() == 4
         publish()
         assert live() == original
         print('Static site, editor grant/revoke/restore/removal/reinvite and history restore passed', flush=True)

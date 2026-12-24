@@ -133,11 +133,16 @@ export function normalize(input, {draft = false, allowMissingCards = false} = {}
     check(/^review-[a-z0-9-]+$/.test(id) && !reviewIds.has(id), 'Review links must be unique.');
     reviewIds.add(id);
     const visible = r.visible === true;
+    const kind = r.kind==='photo'?'photo':'message';
+    const text = plain(r.text,1000,kind==='photo'?'photo description':'review text',false);
+    const excerpt = kind==='photo'?'':plain(r.excerpt??'',180,'featured quote',false);
+    if (!draft && visible && excerpt) check(text.includes(excerpt),'Copy the featured quote exactly from review '+(i+1)+'.');
+    const dimensions=[r.width,r.height].every(n=>Number.isInteger(n)&&n>0&&n<=16000)?{width:r.width,height:r.height}:{};
     if (!draft && visible) check(r.confirmed === true, 'Confirm permission and privacy for review ' + (i+1) + '.');
     const src=image(r.image, !draft && visible);
     check(!src || uploadPath.test(src), 'Upload a review screenshot.');
     check(!visible || !r.look || ids.has(r.look), 'Choose a dress or clear the dress tag on review ' + (i+1) + '.');
-    return {id, image:src, text:plain(r.text,1000,'review text',false), label:plain(r.label,48,'review credit',false),
+    return {id,kind,image:src,...dimensions,text,excerpt,label:plain(r.label,48,'review credit',false),
       look:ids.has(r.look) ? r.look : '', visible, confirmed:r.confirmed===true};
   });
   return {version:1,site,sizes,looks,reviews};

@@ -51,21 +51,71 @@ function chapter(l,i,all,chart) {
           </article>`;
 }
 function reviewsSection(reviews,looks) {
-  if (!reviews.length) return '';
-  return `<section class="reviews paper" id="reviews" aria-labelledby="reviews-title">
-      <p class="eyebrow centerpiece">${flower} Customer reviews</p>
-      <h2 id="reviews-title">In your <em>words.</em></h2>
-      <div class="review-strip" tabindex="0" role="region" aria-label="Customer screenshots">
-        ${reviews.map((r,i)=>{
-          const dress=looks.find(l=>l.id===r.look);
-          const label = e([r.label, dress?.name].filter(Boolean).join(' · ') || 'Vannriti customer');
-          return `<figure><a href="${r.image}" aria-label="Enlarge review ${i+1}"><img loading="lazy" src="${r.image}" alt="${e(r.text || 'Customer review '+(i+1))}">${icon('expand')}</a>
-          <figcaption>${label}</figcaption>${r.text?'<details><summary>Read review</summary><p>'+e(r.text)+'</p></details>':''}</figure>`;
-        }).join('\n        ')}
+  if(!reviews.length) return '';
+  const notes=reviews.filter(r=>r.kind==='message'), photos=reviews.filter(r=>r.kind==='photo');
+  const dress=r=>looks.find(l=>l.id===r.look);
+  const dims=r=>r.width&&r.height?`width="${r.width}" height="${r.height}"`:'';
+  const arrows=(prev,next)=>`<button type="button" class="round prev" aria-label="${prev}">${icon('arrow','left')}</button>
+    <button type="button" class="round next" aria-label="${next}">${icon('arrow')}</button>`;
+  const expand=`<span class="review-expand">${icon('expand')}</span>`;
+  function note(r,i) {
+    const look=dress(r), name=e(look?.name||'Vannriti');
+    const quote=r.excerpt|| (r.text.length>175?r.text.slice(0,171).replace(/\s+\S*$/,'')+'…':r.text);
+    const swatch=look?`<a class="note-print" href="#${look.id}">
+      <span class="sample closeup ${classes(look)}"><img loading="lazy" src="${look.detail}" alt=""></span>${name} ${icon('arrow','diagonal')}</a>`:'';
+    return `<article class="customer-note" aria-label="Review ${i+1} of ${notes.length}" style="${look?style(look):''}">
+      <div class="message-paper">
+        <img class="note-sprig" loading="lazy" src="assets/art/chintz.webp" alt="">
+        <a class="message-image" data-view="message" href="${r.image}" aria-label="Open original message ${i+1}" data-title="${name}">
+          <img loading="lazy" decoding="async" src="${r.image}" ${dims(r)} alt="${e(r.text||'A customer message about '+(look?.name||'Vannriti'))}">${expand}
+        </a>
       </div>
-      ${reviews.length>1 ? `<div class="review-controls"><button type="button" class="round prev" aria-label="Previous review">${icon('arrow','left')}</button><button type="button" class="round next" aria-label="Next review">${icon('arrow')}</button></div>` : ''}
-    </section>
-    <dialog class="review-viewer" aria-label="Customer review"><button type="button" class="round close" aria-label="Close review" autofocus>${icon('close')}</button><div></div></dialog>`;
+      <div class="note-copy${quote.length>100?' long-note':''}">
+        <div class="note-glyph" aria-hidden="true">“</div>
+        ${quote?`<blockquote>${e(quote)}</blockquote>`:`<h3>${name}</h3>`}
+        ${r.label?`<p class="note-credit">${e(r.label)}</p>`:''}
+        <div class="note-meta">${swatch}<a class="text-link read-note" href="${r.image}" aria-label="View original review ${i+1}">View message ${icon('expand')}</a></div>
+      </div>
+    </article>`;
+  }
+  function snapshot(r,i) {
+    const look=dress(r);
+    const label=[look?.name,r.label].filter(Boolean).join(' · ')||'Vannriti';
+    return `<figure class="snapshot">
+      <a data-view="photo" href="${r.image}" data-title="${e(label)}" aria-label="Enlarge customer photo ${i+1} of ${e(label)}">
+        <img loading="lazy" decoding="async" src="${r.image}" ${dims(r)} alt="${e(r.text||label)}">
+      </a><figcaption>${look?`<a href="#${look.id}">${e(label)} ${icon('arrow','diagonal')}</a>`:e(label)}${flower}</figcaption>
+    </figure>`;
+  }
+  return `<section class="reviews paper" id="reviews" aria-labelledby="reviews-title">
+    <div class="review-heading reveal">
+      <p class="eyebrow centerpiece">${flower} ${notes.length?'Customer reviews':'Customer photos'}</p>
+      <h2 id="reviews-title">${notes.length?'In your <em>words.</em>':'Through your <em>lens.</em>'}</h2>
+    </div>
+    ${notes.length?`<div class="review-book wrap" role="region" aria-roledescription="carousel" aria-label="Customer messages">
+      <div class="review-strip">${notes.map(note).join('\n      ')}</div>
+      ${notes.length>1?`<div class="review-controls" hidden>
+        ${arrows('Previous review','Next review')}
+        <div class="review-progress" aria-live="polite" aria-atomic="true"><span class="sr-only">Review </span><b>01</b><span class="progress-thread" aria-hidden="true">${flower}</span><span class="sr-only"> of </span>${count(notes.length)}</div>
+      </div>`:''}
+    </div>`:''}
+    ${photos.length?`<div class="customer-album">
+      <div class="album-top wrap">
+        ${notes.length?'<h3>Through your <em>lens.</em></h3>':'<span></span>'}
+        <div class="album-arrows" hidden>${arrows('Previous customer photo','Next customer photo')}</div>
+      </div>
+      <div class="photo-roll" role="region" aria-label="Customer photos" tabindex="0">${photos.map(snapshot).join('\n        ')}</div>
+    </div>`:''}
+  </section>
+  <dialog class="review-viewer" aria-label="Customer review">
+    <div class="review-viewer-top">
+      <span class="viewer-title"></span>
+      <a class="original-link" target="_blank" rel="noopener noreferrer" aria-label="Open original in a new tab">Original ${icon('arrow','diagonal')}</a>
+      <button type="button" class="round close" aria-label="Close review" autofocus>${icon('close')}</button>
+    </div>
+    <div class="review-full"></div>
+    <div class="viewer-actions">${arrows('View previous','View next')}<span role="status"></span></div>
+  </dialog>`;
 }
 
 export function renderSite(input) {
@@ -93,6 +143,7 @@ export function renderSite(input) {
     collectionTitle:e(s.collectionTitle)+' <em>'+e(s.collectionEm)+'</em>',
     swatches,chapters:looks.map((l,i)=>chapter(l,i,looks,chart)).join('')+'\n        ',
     reviews:reviewsSection(reviews,looks),
+    reviewsLink:reviews.length?'<a href="#reviews">Reviews</a>':'',
     story:'<p>'+e(s.story).replace(/\b(vannam|riti)\b/g,'<em>$1</em>')+'</p>'+(s.storyEnd?'<p>'+e(s.storyEnd)+'</p>':''),
     launch:`
         <svg class="bloom" aria-hidden="true"><use href="#flower"/></svg>

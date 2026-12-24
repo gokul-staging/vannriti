@@ -144,5 +144,162 @@
       "card": "assets/cards/manjal.jpg"
     }
   ],
-  "reviews": []
+  "reviews": [
+    {
+      "id": "review-4c7916c221efa8013b1d0c17",
+      "kind": "message",
+      "image": "assets/uploads/4c7916c221efa8013b1d0c17f33e532dd0e54b2a7976f496729b418d77068e01.jpg",
+      "width": 591,
+      "height": 881,
+      "text": "Loved the fit. So comfortable to wear and flattering at the same time.",
+      "excerpt": "",
+      "label": "",
+      "look": "kumkum",
+      "visible": true,
+      "confirmed": true
+    },
+    {
+      "id": "review-e1aa2315f4a0371cd2bdec98",
+      "kind": "message",
+      "image": "assets/uploads/e1aa2315f4a0371cd2bdec986365890bde1bffa1ff3c7c24711cc9f56890d03c.jpg",
+      "width": 1080,
+      "height": 1555,
+      "text": "Hey I received the order ... I absolutely loved the Manjal top! !!! The size and fit are perfect, the beautiful pattern is coordinating both western and ethnic looks, and the fabric is so comfortable to wear..The quality is wonderful at an affordable price... Hoping to see many more beautiful collections from you!!!! ❤️❤️",
+      "excerpt": "I absolutely loved the Manjal top!",
+      "label": "",
+      "look": "manjal",
+      "visible": true,
+      "confirmed": true
+    },
+    {
+      "id": "review-94bb8d01bd76b1a26d9ec457",
+      "kind": "message",
+      "image": "assets/uploads/94bb8d01bd76b1a26d9ec457c67b7530206ce087fe84b9ca6029c10e9ba8b4a7.jpg",
+      "width": 1080,
+      "height": 1273,
+      "text": "Just got my Kumkum dress from Vannriti and I'm obsessed! 😍 The finish is perfect, and the quality and fit are just so good. Can't wait for more launches!",
+      "excerpt": "The finish is perfect, and the quality and fit are just so good.",
+      "label": "",
+      "look": "kumkum",
+      "visible": true,
+      "confirmed": true
+    },
+    {
+      "id": "review-3a9906706d55a657f503eb30",
+      "kind": "message",
+      "image": "assets/uploads/3a9906706d55a657f503eb306a5047c21cdc89d51713606726eaeda17bd1a9ef.jpg",
+      "width": 1080,
+      "height": 805,
+      "text": "Thankyou for the beautiful kum kum short kurti, really loved the fabric, soft on skin, and the fit is flattering! ❤️",
+      "excerpt": "",
+      "label": "",
+      "look": "kumkum",
+      "visible": true,
+      "confirmed": true
+    },
+    {
+      "id": "review-6df0db2d55389da47c67f5e6",
+      "kind": "message",
+      "image": "assets/uploads/6df0db2d55389da47c67f5e6173add4fcf11951ff14fdfd533a2a499d4a255ce.jpg",
+      "width": 1080,
+      "height": 1181,
+      "text": "Thank you for the kurti!!!!🫶🫶 It is sooo pretty and fits really well!!",
+      "excerpt": "It is sooo pretty and fits really well!!",
+      "label": "",
+      "look": "kumkum",
+      "visible": true,
+      "confirmed": true
+    },
+    {
+      "id": "review-858aa6df43f815368211448f",
+      "kind": "message",
+      "image": "assets/uploads/858aa6df43f815368211448fd50ff6b50150ae60d45d5f77e248ee8a9a3e6784.jpg",
+      "width": 1080,
+      "height": 908,
+      "text": "Hi everyone! I just received the kurta, and I'm so happy with it! The material feels great, and the fit and design are perfect. Thanks so much! 😊",
+      "excerpt": "The material feels great, and the fit and design are perfect.",
+      "label": "",
+      "look": "kumkum",
+      "visible": true,
+      "confirmed": true
+    },
+    {
+      "id": "review-aeae562df320d5c771d13250",
+      "kind": "photo",
+      "image": "assets/uploads/aeae562df320d5c771d132500d87292952436d032986b44fad2dde8ea6288115.jpg",
+      "width": 800,
+      "height": 802,
+      "text": "Panithuli with blue jeans in a round mirror.",
+      "excerpt": "",
+      "label": "",
+      "look": "panithuli",
+      "visible": true,
+      "confirmed": true
+    },
+    {
+      "id": "review-c2d20c0359b1ac21318fd758",
+      "kind": "photo",
+      "image": "assets/uploads/c2d20c0359b1ac21318fd7581941c061a6a3e1d9c1d4fedb3290992e416af028.jpg",
+      "width": 899,
+      "height": 1599,
+      "text": "Kumkum styled with wide-leg jeans and black flats.",
+      "excerpt": "",
+      "label": "",
+      "look": "kumkum",
+      "visible": true,
+      "confirmed": true
+    },
+    {
+      "id": "review-29bccf874c7ff1c44bd88a75",
+      "kind": "photo",
+      "image": "assets/uploads/29bccf874c7ff1c44bd88a75007d4a44a75c5ea5e4db4937ff46afd30c40464e.jpg",
+      "width": 1447,
+      "height": 1086,
+      "text": "A street selfie in the ivory and blue floral Panithuli kurti.",
+      "excerpt": "",
+      "label": "",
+      "look": "panithuli",
+      "visible": true,
+      "confirmed": true
+    },
+    {
+      "id": "review-40347ba5b9830f5f576c4c52",
+      "kind": "photo",
+      "image": "assets/uploads/40347ba5b9830f5f576c4c52c71bb7af902acaf6fbc687676894c80c6203c9f8.jpg",
+      "width": 1075,
+      "height": 1366,
+      "text": "A freshly unwrapped Kumkum kurti with a handwritten Vannriti note.",
+      "excerpt": "",
+      "label": "",
+      "look": "kumkum",
+      "visible": true,
+      "confirmed": true
+    },
+    {
+      "id": "review-6432ead787cc78bb8f54622f",
+      "kind": "photo",
+      "image": "assets/uploads/6432ead787cc78bb8f54622fb7e25250c7c60d4f1926f9183f64ab77a606c4cb.jpg",
+      "width": 1280,
+      "height": 829,
+      "text": "A close look at Kumkum’s sweetheart neckline and side ties.",
+      "excerpt": "",
+      "label": "",
+      "look": "kumkum",
+      "visible": true,
+      "confirmed": true
+    },
+    {
+      "id": "review-b33a469e5d13f9c852160f6b",
+      "kind": "photo",
+      "image": "assets/uploads/b33a469e5d13f9c852160f6b735e6c262c6a62c8497f8c3150f0932d72b84692.jpg",
+      "width": 936,
+      "height": 1599,
+      "text": "A double-exposure portrait showing Kumkum’s red floral print.",
+      "excerpt": "",
+      "label": "",
+      "look": "kumkum",
+      "visible": true,
+      "confirmed": true
+    }
+  ]
 }
