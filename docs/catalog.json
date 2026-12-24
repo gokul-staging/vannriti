@@ -92,7 +92,6 @@
         "XS",
         "S",
         "M",
-        "L",
         "XL"
       ],
       "type": "Short kurti",
@@ -119,7 +118,6 @@
       "status": "live",
       "availableSizes": [
         "XS",
-        "S",
         "M",
         "L",
         "XL"
@@ -150,8 +148,7 @@
         "XS",
         "S",
         "M",
-        "L",
-        "XL"
+        "L"
       ],
       "type": "Sleeveless top",
       "cut": "sleeveless",
