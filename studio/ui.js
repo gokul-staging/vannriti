@@ -184,7 +184,7 @@ export function inventory(catalog,url){
     </section>`).join('')||'<p>Add a dress in Collection first.</p>'}</div>
     <p class="hint">Customers send a request to @${e(s.instagram)}. Confirm availability and pricing in the DM. When a size sells out, mark it here and publish.</p>`;
 }
-export const orderHelp=open=>open?'Publishing will enable requests for available sizes and show shop links in the lookbook.':'Orders are paused in this draft. Test the shop privately or turn this on and publish when you’re ready.';
+export const orderHelp=open=>open?'Publishing will enable requests for available sizes and show shop links in the lookbook.':'Orders are paused in this draft. Mark a size available and use Test shop to open Instagram privately. Turn this on and publish when ready.';
 function photoInput(label,path,src,url,mode) {
   return `<div class="upload ${mode}" data-drop="${path}" data-mode="${mode}">
     <strong>${e(label)}</strong>

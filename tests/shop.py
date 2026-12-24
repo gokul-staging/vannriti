@@ -151,7 +151,9 @@ def run(b):
         frame.locator('.prepare').click()
         frame.locator('.message').wait_for()
         assert 'Collection: Kumkum' in frame.locator('.message').input_value()
-        assert frame.locator('.direct').is_hidden()
+        assert frame.locator('.direct').is_visible()
+        assert frame.locator('body').evaluate("()=>window.opened")=='https://ig.me/m/vannriti'
+        assert frame.locator('body').evaluate("()=>window.copied") == frame.locator('.message').input_value()
         assert dom('[data-act=publish]').count()==0
         assert not data('/shop/stock.json')['open']
         shot(admin,'studio-test-order')
@@ -164,6 +166,11 @@ def run(b):
         frame.locator('#kumkum .shop-dress').click()
         frame.locator('.product[open]').wait_for()
         assert frame.locator('#piece-title').text_content()=='Kumkum'
+        frame.locator('[data-size=M]').click()
+        frame.locator('.prepare').click()
+        frame.locator('.message').wait_for()
+        assert frame.locator('.direct').is_hidden()
+        assert frame.locator('body').evaluate("()=>!window.opened && !window.copied")
         act('phone')
         shot(admin,'studio-shop-preview')
         act('desktop')

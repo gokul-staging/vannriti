@@ -97,7 +97,7 @@ function card(l,i,s,sizes){
     ${open?selection(l,sizes,s):''}
   </article>`;
 }
-export function renderShop(input,{preview=false,initial=''}={}){
+export function renderShop(input,{preview=false,initial='',test=false}={}){
   const {site:s,looks,sizes}=publicCatalog(normalize(input));
   const open=s.ordersOpen;
   const message=!open?'Orders open soon. Explore the prints in our lookbook while you wait.':
@@ -117,9 +117,9 @@ export function renderShop(input,{preview=false,initial=''}={}){
   <link rel="icon" href="assets/brand/mark.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/shop/shop.css?v=1">
-  ${open?'<script src="assets/shop/shop.js?v=1" defer></script>':''}
+  ${open?'<script src="assets/shop/shop.js?v=2" defer></script>':''}
 </head>
-<body data-handle="${e(s.instagram)}"${preview?' data-preview data-initial="'+e(initial)+'"':''}>
+<body data-handle="${e(s.instagram)}"${preview?' data-preview data-initial="'+e(initial)+'"':''}${preview&&test?' data-test-chat':''}>
   <a class="skip" href="#collection">Skip to the collection</a>
   <header><div class="wrap masthead">
     <a href="${lookbook}" class="back">${icon('back')}Lookbook</a>
@@ -132,7 +132,7 @@ export function renderShop(input,{preview=false,initial=''}={}){
       <img src="assets/art/chintz.webp" alt="" class="right-sprig">
       <div class="kicker">${flower}${e(s.origin)}${flower}</div>
       <h1>The <em>collection.</em></h1>
-      <p>${message}</p>
+      <p>${preview&&test?'You’re testing draft sizes. The button opens Instagram. Only you can tap Send.':message}</p>
     </div>
     <section id="collection" aria-label="Shop the collection">
       ${open?`<div class="filter" hidden>

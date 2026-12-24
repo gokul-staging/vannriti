@@ -1,7 +1,7 @@
 import {setup,api,isPreview,canGoogle,requestEmail,verifyCode,googleLogin,signOut} from './session.js';
 import * as UI from './ui.js';
 import {btn,icon,tool,modalHead,when} from './ui.js';
-import {normalize,publicCatalog,cardFields,media,uploadPath,collectionHeading,postLink,stockFor,shopOrigin} from '../supabase/functions/studio/catalog.mjs';
+import {normalize,publicCatalog,cardFields,media,uploadPath,collectionHeading,postLink,stockFor,shopOrigin,orderable} from '../supabase/functions/studio/catalog.mjs';
 import {renderShop,shopStock,lookbook} from '../shop/view.mjs';
 import {withPrivateItems} from '../supabase/functions/studio/reconcile.mjs';
 import {renderSite} from '../supabase/functions/studio/render.mjs';
@@ -317,7 +317,10 @@ async function preview(testShop=false) {
   await prepareCards();
   const catalog=publicCatalog(normalize(state.catalog));
   // Simulate opening the shop only on this isolated copy, never in the draft.
-  if(testShop)catalog.site.ordersOpen=true;
+  if(testShop) {
+    if(!catalog.looks.some(orderable))throw new Error('Mark at least one size Available on a visible dress to test Instagram. You don’t need to publish.');
+    catalog.site.ordersOpen=true;
+  }
   const messages=catalog.reviews.filter(r=>r.kind!=='photo').length;
   const photos=catalog.reviews.length-messages;
   const text=catalog.looks.length+(catalog.looks.length===1?' dress · ':' dresses · ')+messages+(messages===1?' review':' reviews')+
@@ -329,16 +332,16 @@ async function preview(testShop=false) {
     <div class="devices"><button class="tool" title="Full width" aria-label="Desktop preview" aria-pressed="true" data-act="desktop">${icon('desktop')}</button>
     <button class="tool" title="Phone width" aria-label="Mobile preview" aria-pressed="false" data-act="phone">${icon('phone')}</button></div>
     ${testShop?'':btn('publish',isPreview()?'Publish locally':'Publish','upload','primary',state.canPublish?'':'disabled')}</div>
-    <div class="preview-body"><iframe title="Lookbook preview" referrerpolicy="no-referrer"></iframe></div>`;
+    <div class="preview-body"><iframe title="Lookbook preview" allow="clipboard-write 'self'" referrerpolicy="no-referrer"></iframe></div>`;
   const frame=$('iframe',modal),toggle=$('.preview-switch',modal);
   function show(shop,id='') {
-    let html=shop?renderShop(catalog,{preview:true,initial:id}):renderSite(catalog);
+    let html=shop?renderShop(catalog,{preview:true,initial:id,test:testShop}):renderSite(catalog);
     frame.title=shop?'Shop preview':'Lookbook preview';
     if(toggle){
       toggle.textContent=shop?'Lookbook':'Shop';
       toggle.onclick=()=>show(!shop);
     }
-    $('.preview-heading small',modal).textContent=shop?(testShop?'Test only · No orders are sent':catalog.site.ordersOpen?'Shop · Orders open':'Shop · Orders paused'):text;
+    $('.preview-heading small',modal).textContent=shop?(testShop?'Draft sizes · Opens Instagram':catalog.site.ordersOpen?'Shop · Orders open':'Shop · Orders paused'):text;
     html=html.replace('<head>','<head><base href="'+new URL('../',location.href).href+'">');
     for(const path of media(catalog)) if(src(path).startsWith('blob:')) html=html.replaceAll(path,src(path));
     frame.onload=()=>{

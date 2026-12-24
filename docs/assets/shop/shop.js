@@ -3,6 +3,7 @@
   const $ = (selector,el=document)=>el.querySelector(selector);
   const all = (selector,el=document)=>[...el.querySelectorAll(selector)];
   const preview=document.body.hasAttribute('data-preview');
+  const simulate=preview&&!document.body.hasAttribute('data-test-chat');
   const handle=document.body.dataset.handle;
   const pieces=all('[data-piece]');
   const product=$('.product'),chart=$('.chart'),sheet=$('.sheet',product);
@@ -112,7 +113,7 @@
       box.hidden=refresh.hidden=true;
       action.hidden=explain.hidden=false;
       action.disabled=!selected;
-      direct.hidden=preview;
+      direct.hidden=simulate;
       action.innerHTML=label;
       less.disabled=quantity===1;
       more.disabled=false;
@@ -159,7 +160,7 @@
       action.textContent='Checking availability…';
       // A customer may have left this page open while a size sold out. Never
       // open Instagram until the latest published stock agrees with this piece.
-      const copied=preview?false:copyText(text);
+      const copied=simulate?false:copyText(text);
       try{
         const [canOrder,success]=await Promise.all([verified(info,selected),copied]);
         if(!stillHere(token))return;
@@ -167,8 +168,8 @@
         action.hidden=explain.hidden=true;
         message.value=text;
         box.hidden=false;
-        if(!preview)direct.hidden=false;
-        if(preview){
+        if(!simulate)direct.hidden=false;
+        if(simulate){
           say('Studio preview only. This is the message customers can send on Instagram.');
           direct.hidden=$('.profile-help',section).hidden=true;
         }else if(success){
@@ -180,7 +181,7 @@
         note.scrollIntoView({block:'start',behavior:'instant'});
         if(success){
           // The visible link also works when an in-app browser blocks a new tab.
-          if(matchMedia('(pointer: coarse)').matches)direct.removeAttribute('target');
+          if(!preview && matchMedia('(pointer: coarse)').matches)direct.removeAttribute('target');
           direct.click();
         }
       }catch{
