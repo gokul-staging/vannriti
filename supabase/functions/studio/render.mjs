@@ -87,7 +87,7 @@ export function renderSite(input) {
     shareAlt:'Vannriti — '+name,
     announcement:flower+' '+e(s.announcement)+' '+flower, origin:flower+' '+e(s.origin),
     headline:e(s.headline)+'<br><em>'+e(s.headlineEm)+'</em>',
-    intro:e(s.intro).replaceAll('\n','<br>'),
+    intro:e(s.intro).replaceAll('\n','<br> '),
     featured:`<a id="featured" href="#${first.id}" aria-label="Discover ${name}">${photo(first,true)}</a>`,
     slideLabel:`<span class="look-count">01 / ${count(looks.length)}</span><span class="look-name">${name}</span>`,
     collectionTitle:e(s.collectionTitle)+' <em>'+e(s.collectionEm)+'</em>',

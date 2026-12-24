@@ -316,13 +316,15 @@ def run(page, args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default=URL, help="local or deployed site address")
+    parser.add_argument("--browser", choices=["chromium","webkit","firefox"], default="chromium")
     parser.add_argument("--links-only", action="store_true")
     parser.add_argument("--shots", action="store_true")
     parser.add_argument("--axe", type=Path, help="optional path to a local axe.min.js")
     args = parser.parse_args()
     OUT.mkdir(exist_ok=True)
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=["--no-zygote","--single-process","--disable-gpu"])
+        flags = ["--no-zygote","--single-process","--disable-gpu"] if args.browser == "chromium" else []
+        browser = getattr(p,args.browser).launch(headless=True, args=flags)
         page = browser.new_page(has_touch=True)
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))

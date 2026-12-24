@@ -1,4 +1,5 @@
 import {normalize, uploadPath} from './catalog.mjs';
+import {reconcile} from './reconcile.mjs';
 import {maxDraft,maxFile,failure,imagePath,shaPattern} from './publisher.mjs';
 
 // Bound request sizes even if the browser streams the body without Content-Length.
@@ -51,7 +52,8 @@ export function createAPI({backend,publisher,siteOrigin='https://vannriti.app'})
         return new Response(bytes,{headers:{...headers,'Content-Type':input.path.endsWith('.jpg')?'image/jpeg':'image/webp'}});
       }
       if(action==='open'){
-        const [draft,current]=await Promise.all([backend.draft(user),publisher.revision().then(ref=>publisher.read(ref))]);
+        const [stored,current]=await Promise.all([backend.draft(user),publisher.revision().then(ref=>publisher.read(ref))]);
+        const draft=await reconcile(stored,current,ref=>publisher.read(ref));
         return json({account:{email:user.email,role:user.role}, current,draft,canPublish:Boolean(publisher.token)});
       }
       if(action==='history') return json({history:await publisher.history()});
@@ -59,8 +61,9 @@ export function createAPI({backend,publisher,siteOrigin='https://vannriti.app'})
         if(!shaPattern.test(input.ref)) throw failure(400,'Unknown publication.');
         return json(await publisher.restore(input.ref));
       }
-      if(action==='team' || action==='access'){
+      if(action==='team' || action==='access' || action==='remove-editor'){
         if(user.role!=='owner') throw failure(403,'Only the owner can manage access.');
+        if(action==='remove-editor')return json({team:await backend.removeEditor(input.email)});
         return json({team:action==='team'?await backend.team():await backend.changeAccess(input.email,input.enabled)});
       }
       if(action==='discard'){

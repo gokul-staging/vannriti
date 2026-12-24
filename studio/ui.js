@@ -105,7 +105,7 @@ export function field(label,path,value,{max=120,area=0,type='text',help='',place
 export function select(label,path,value,options) {
   return `<label>${e(label)}<select data-field="${path}">${Object.entries(options).map(([id,name])=>`<option value="${e(id)}" ${value===id?'selected':''}>${e(name)}</option>`).join('')}</select></label>`;
 }
-const tick=(label,path,value)=>`<label class="check"><input type="checkbox" data-field="${path}" ${value?'checked':''}><span>${e(label)}</span></label>`;
+const tick=(label,path,value,disabled=false)=>`<label class="check"><input type="checkbox" data-field="${path}" ${value?'checked':''} ${disabled?'disabled':''}><span>${e(label)}</span></label>`;
 export const panel=(title,body,extra='')=>`<section class="panel"><div class="section-heading"><h2>${e(title)}</h2>${extra}</div>${body}</section>`;
 export function art(look,url,mode='thumbnail') {
   const style = look.photo === 'assets/looks/'+look.id+'.webp' && Object.hasOwn(originals,look.id) ? look.id:'';
@@ -119,7 +119,7 @@ export function dashboard(state,url) {
   const visible=looks.filter(l=>l.status!=='hidden');
   const lead=visible[0]||looks[0];
   const i=looks.indexOf(lead);
-  const reviewCount=reviews.filter(r=>r.visible).length;
+  const reviewCount=reviews.filter(r=>r.visible&&r.confirmed&&r.image&&(!r.look||visible.some(l=>l.id===r.look))).length;
   return `${heading('Your','lookbook','Manage the pieces and stories on Vannriti.',btn('new','Add dress','plus','primary'))}
     <div class="overview-grid">
       <div class="feature" style="--wash:${tones[lead?.tone||'teal'][1]};--accent:${tones[lead?.tone||'teal'][0]}">
@@ -183,7 +183,7 @@ export function dress(catalog,i,url) {
       </div>
       ${f('Description','description',{max:450,area:4})}
       ${field('Details, one per line',p+'features',l.features.join('\n'),{area:4,max:450,help:'Up to six details. The first and last appear on the lookbook card.'})}
-      ${f('Instagram post or Reel (optional)','instagram',{type:'url',max:180,placeholder:'https://www.instagram.com/p/…'})}
+      ${f('Instagram post or Reel (optional)','instagram',{type:'url',max:1024,placeholder:'https://www.instagram.com/p/…',help:'Sharing parameters are removed automatically.'})}
       <div class="between">${btn('feature:'+i,'Feature on homepage','home','link-btn',l.status==='hidden'?'disabled':'')}
       ${btn('remove:looks:'+i,'Remove dress','trash','link-btn danger')}</div>`)}
       </div>
@@ -207,7 +207,7 @@ export function reviews(catalog,url) {
       <button class="review-open" data-act="review:${i}">${r.image?`<img src="${e(url(r.image))}" alt="Review screenshot">`:icon('photo')}
       <strong>${e(r.label||catalog.looks.find(l=>l.id===r.look)?.name||'Review '+(i+1))}</strong>
       <span>${e(r.text||'Edit screenshot')}</span></button>
-      <div class="between">${pill(r.visible?'live':'hidden')}${reorder('reviews',i,list.length)}</div>
+      <div class="between">${pill(r.visible&&r.image&&r.confirmed&&(!r.look||catalog.looks.some(l=>l.id===r.look&&l.status!=='hidden'))?'live':'hidden')}${reorder('reviews',i,list.length)}</div>
     </article>`).join('')}</div>`:
     `<div class="empty panel"><div class="envelope">${icon('mail')}${flower}</div><h2>Your first review</h2>
     <p>Upload a screenshot of a message from a customer. Crop away names, photos and personal details before sharing.</p>
@@ -223,8 +223,9 @@ export function review(catalog,i,url) {
       select('Dress (optional)',p+'look',r.look,{'':'No dress tag',...Object.fromEntries(catalog.looks.map(l=>[l.id,l.name]))})+
       field('Credit (optional)',p+'label',r.label,{max:48,placeholder:'First name or initials'})+
       field('Review text (optional)',p+'text',r.text,{area:5,max:1000,help:'Transcribe the visible message for people using a screen reader.'})+
-      tick('I have permission to share this screenshot and have removed private information.',p+'confirmed',r.confirmed)+
-      tick('Show on the website when published',p+'visible',r.visible)+
+      tick('I have permission to share this screenshot and have removed private information.',p+'confirmed',r.confirmed,!r.image)+
+      tick('Show on the website when published',p+'visible',r.visible,!r.confirmed||!r.image)+
+      '<p class="hint">Add a screenshot and confirm permission to enable sharing. Reviews tagged to a hidden dress also stay hidden.</p>'+
       btn('remove:reviews:'+i,'Remove review','trash','link-btn danger'))}
     </div>`;
 }
@@ -253,9 +254,11 @@ export function sizes({sizes,site}) {
 export function access(team) {
   return `${heading('Team','access','Only the owner can manage this list. Editors can update and publish the lookbook.')}
     ${panel('Approved accounts',`<form class="invite" id="invite"><label>Editor email address<input required type="email" name="editor" autocomplete="off" placeholder="name@example.com"></label><button class="btn primary">${icon('plus')}Add editor</button></form>
-    <p class="hint">This grants access without sending an email. Share the studio link with the editor separately.</p>
+    <p class="hint">Enter the exact email they use with Google. Adding an editor grants access without sending an email. Share the Studio link with them after adding them.</p>
+    <p class="hint">Revoke blocks their next request, even in an open session. You can then restore access or remove their address from this list.</p>
     ${team.map((m,i)=>`<div class="person"><b>${initial(m.email)}</b><div><strong>${e(m.email)}</strong><small>${m.enabled ? roles[m.role]:'Access revoked'}</small></div>
-    ${m.role==='owner'?icon('lock'):btn('access:'+i,m.enabled?'Revoke':'Restore',null,'ghost')}</div>`).join('')}`)}
+    ${m.role==='owner'?icon('lock'):`<span class="member-actions">${btn('access:'+i,m.enabled?'Revoke':'Restore',null,'ghost')}
+      ${m.enabled?'':btn('remove-editor:'+i,'Remove','trash','link-btn danger')}</span>`}</div>`).join('')}`)}
   `;
 }
 export function historyPage(versions) {

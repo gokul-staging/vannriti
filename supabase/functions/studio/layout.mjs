@@ -22,8 +22,8 @@ export default `<!doctype html>
   <link rel="apple-touch-icon" href="assets/brand/vannriti.png">
   <link rel="preload" href="assets/fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/cormorant-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=4">
-  <script defer src="site.js?v=4"></script>
+  <link rel="stylesheet" href="styles.css?v=5">
+  <script defer src="site.js?v=5"></script>
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",

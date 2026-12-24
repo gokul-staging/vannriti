@@ -13,6 +13,7 @@ OUT.mkdir(exist_ok=True)
 parser = argparse.ArgumentParser()
 parser.add_argument('--axe', type=Path)
 parser.add_argument('--port', type=int, default=4196)
+parser.add_argument('--browser', choices=['chromium','webkit','firefox'], default='chromium')
 args = parser.parse_args()
 url = 'http://127.0.0.1:' + str(args.port)
 server = Popen(['node', 'scripts/preview-studio.mjs', str(args.port)], cwd=ROOT, stdout=PIPE, text=True)
@@ -37,7 +38,8 @@ def test(page):
     def shot(name):
         page.evaluate('document.fonts.ready')
         page.wait_for_timeout(150)
-        page.screenshot(path=OUT / ('studio-' + name + '.png'), animations='disabled')
+        prefix = '' if args.browser == 'chromium' else args.browser + '-'
+        page.screenshot(path=OUT / (prefix + 'studio-' + name + '.png'), animations='disabled')
 
     def checkwidth():
         excess = page.evaluate('document.documentElement.scrollWidth - innerWidth')
@@ -113,11 +115,13 @@ def test(page):
         field('reviews.0.label').fill('Local test')
         field('reviews.0.text').fill('Example screenshot for testing only.')
         field('reviews.0.look').select_option('panithuli')
-        field('reviews.0.visible').check()
-        act('preview')
-        dom('.toast.bad').wait_for()
-        assert 'permission' in dom('.toast.bad').text_content()
+        assert field('reviews.0.visible').is_disabled()
         field('reviews.0.confirmed').check()
+        field('reviews.0.visible').check()
+        field('reviews.0.confirmed').uncheck()
+        assert field('reviews.0.visible').is_disabled() and not field('reviews.0.visible').is_checked()
+        field('reviews.0.confirmed').check()
+        field('reviews.0.visible').check()
         act('crop:reviews.0.image:review')
         dom('.apply-crop').click()
         dom('.crop-dialog[open]').wait_for(state='hidden')
@@ -156,6 +160,7 @@ def test(page):
         assert dom('.piece-main strong').first.inner_text() == 'Studio test'
         f = preview()
         assert f.locator('#reviews').count() == 1 and f.locator('.look').count() == 5
+        assert f.locator('#collection-label').text_content() == 'Five colours, five stories.'
         assert f.locator('.availability').inner_text() == 'Coming soon'
         assert f.locator('#featured img').first.get_attribute('src').startswith('blob:')
         f.locator('.find-print').click()
@@ -191,8 +196,24 @@ def test(page):
         nav('access')
         dom('input[name="editor"]').fill('example@example.test')
         dom('#invite button').click()
+        assert not dom('[data-act^="remove-editor:"]').count()
         act('access:1')
         dom('text=Access revoked').wait_for()
+        page.set_viewport_size({'width':320,'height':730})
+        checkwidth()
+        shot('revoked-editor')
+        act('access:1')
+        dom('text=Access revoked').wait_for(state='hidden')
+        assert not dom('[data-act^="remove-editor:"]').count()
+        act('access:1')
+        act('remove-editor:1')
+        dom('text=example@example.test').wait_for(state='hidden')
+        assert dom('.person').count()==1
+        page.set_viewport_size({'width':1376,'height':920})
+        dom('input[name="editor"]').fill('example@example.test')
+        dom('#invite button').click()
+        dom('text=example@example.test').wait_for()
+        assert dom('.person').count()==2
         nav('history')
         act('restore:1')
         dom('.tiles').wait_for()
@@ -200,7 +221,7 @@ def test(page):
         assert f.locator('#reviews').count() == 0 and f.locator('.look').count() == 4
         publish()
         assert live() == original
-        print('Static site, test editor grant/revoke, and unpublished history restore passed', flush=True)
+        print('Static site, editor grant/revoke/restore/removal/reinvite and history restore passed', flush=True)
         for w in [320, 360, 375, 390, 430, 520, 540, 680, 768, 850, 920, 1024, 1061, 1280, 1440]:
             page.set_viewport_size({'width':w, 'height':844})
             def section(key):
@@ -235,7 +256,8 @@ def test(page):
 try:
     assert url in server.stdout.readline()
     with sync_playwright() as p:
-        browser=p.chromium.launch(headless=True,args=['--no-zygote','--single-process','--disable-gpu'])
+        flags = ['--no-zygote','--single-process','--disable-gpu'] if args.browser == 'chromium' else []
+        browser=getattr(p,args.browser).launch(headless=True,args=flags)
         try:
             test(browser.new_page(viewport={'width':1376,'height':920}, has_touch=True))
         finally:

@@ -32,7 +32,7 @@ export async function setup(onLogout) {
   if(location.search.includes('code=') || location.hash.includes('access_token')) history.replaceState({},'',returnTo);
   if(location.search.includes('error=') || location.hash.includes('error=')) {
     history.replaceState({},'',returnTo);
-    throw new Error('This sign-in link could not be used. Request a new one or use the email code.');
+    throw new Error('Sign-in could not be completed. Choose the Google account approved by the Studio owner or request a fresh email link.');
   }
   return data.session?'signed-in':'login';
 }

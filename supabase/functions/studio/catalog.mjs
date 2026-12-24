@@ -56,6 +56,29 @@ export function publicCatalog(catalog) {
   const reviews = catalog.reviews.filter(r => r.visible && (!r.look || ids.has(r.look)));
   return {...catalog, looks, reviews};
 }
+
+// Keep the original count-based headline current. Bespoke copy belongs to the editor.
+const countWords=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve',
+  'thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+function standardHeading(n) {
+  const count=countWords[n] || String(n);
+  return [count[0].toUpperCase()+count.slice(1)+(n===1?' colour,':' colours,'),count+(n===1?' story.':' stories.')];
+}
+export function collectionHeading(site,looks) {
+  const custom=[site.collectionTitle,site.collectionEm];
+  const n=looks.filter(l=>l.status!=='hidden').length;
+  if(!n) return custom;
+  for(let i=1;i<=40;i++) {
+    const previous=standardHeading(i);
+    if(previous[0]===custom[0] && previous[1]===custom[1]) return standardHeading(n);
+  }
+  return custom;
+}
+export function postLink(input) {
+  const value=input.trim();
+  const match=value.match(/^https:\/\/(?:www\.)?instagram\.com\/(?:[a-z0-9_.]{1,30}\/)?(p|reel)\/([a-z0-9_-]+)\/?(?:[?#].*)?$/i);
+  return match?'https://www.instagram.com/'+match[1].toLowerCase()+'/'+match[2]+'/':value;
+}
 export function normalize(input, {draft = false, allowMissingCards = false} = {}) {
   check(input?.version === 1 && input?.site, 'Incompatible catalog. Refresh the page.');
   const s = input.site;
@@ -86,7 +109,7 @@ export function normalize(input, {draft = false, allowMissingCards = false} = {}
       ['full','sleeveless'].includes(l.cut), 'Choose a status, palette and silhouette for each dress.');
     const required = !draft && l.status !== 'hidden';
     const name=plain(l.name,32,'dress name ' + (i+1), required);
-    const instagram=plain(l.instagram,180,'Instagram link',false);
+    const instagram=postLink(plain(l.instagram,1024,'Instagram link',false));
     if (required && instagram) check(/^https:\/\/(?:www\.)?instagram\.com\/(?:p|reel)\/[a-zA-Z0-9_-]+\/?$/.test(instagram),
       'Enter an Instagram post or Reel link for ' + name + '.');
     const features = list(l.features, 6, 'features').map(f=>plain(f,75,'feature',false)).filter(Boolean);
@@ -103,6 +126,7 @@ export function normalize(input, {draft = false, allowMissingCards = false} = {}
       card:image(l.card,required && !allowMissingCards)};
   });
   check(draft || looks.some(l=>l.status !== 'hidden'), 'Keep at least one dress visible.');
+  [site.collectionTitle,site.collectionEm]=collectionHeading(site,looks);
   const reviewIds = new Set();
   const reviews=list(input.reviews,60,'reviews').map((r,i)=>{
     const id=plain(r.id,50,'review ID');
@@ -112,6 +136,7 @@ export function normalize(input, {draft = false, allowMissingCards = false} = {}
     if (!draft && visible) check(r.confirmed === true, 'Confirm permission and privacy for review ' + (i+1) + '.');
     const src=image(r.image, !draft && visible);
     check(!src || uploadPath.test(src), 'Upload a review screenshot.');
+    check(!visible || !r.look || ids.has(r.look), 'Choose a dress or clear the dress tag on review ' + (i+1) + '.');
     return {id, image:src, text:plain(r.text,1000,'review text',false), label:plain(r.label,48,'review credit',false),
       look:ids.has(r.look) ? r.look : '', visible, confirmed:r.confirmed===true};
   });

@@ -1,7 +1,8 @@
 import {setup,api,isPreview,canGoogle,requestEmail,verifyCode,googleLogin,signOut} from './session.js';
 import * as UI from './ui.js';
 import {btn,icon,tool,modalHead,when} from './ui.js';
-import {normalize,publicCatalog,cardFields,escape as e,media,uploadPath} from '../supabase/functions/studio/catalog.mjs';
+import {normalize,publicCatalog,cardFields,media,uploadPath,collectionHeading,postLink} from '../supabase/functions/studio/catalog.mjs';
+import {withPrivateItems} from '../supabase/functions/studio/reconcile.mjs';
 import {renderSite} from '../supabase/functions/studio/render.mjs';
 import {remember,clearImages,cropImage,generateCard,src,pending} from './images.js';
 
@@ -49,6 +50,9 @@ async function run(fn) {
 }
 function login(mode,error='') {
   sessionState=mode;
+  signatures.clear();
+  team=[];history=[];fileTarget=null;deliveryCheck=null;
+  document.title='Vannriti Studio';
   app.innerHTML=UI.login({state:mode,error,email,google:canGoogle()});
   if(mode==='sent') {
     $('.login-form p').insertAdjacentHTML('afterend',`<details><summary>Have an email code?</summary><form id="verifyCode"><label>One-time code<input name="token" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6,10}" required></label><button class="btn primary full">Confirm</button></form></details>`);
@@ -85,14 +89,10 @@ async function open() {
   const result=await api('open');
   state=result;
   const {draft,current}=state;
+  state.needsSave=Boolean(draft?.rebased);
   const data=draft||current;
   prepareDraft(data.catalog,data.ref,draft?.revision||null,draft?.at);
   if(draft) {
-    // Content-only saves on the primary branch can change its SHA. Only
-    // rebase automatically when the published catalog itself has not changed.
-    if (data.ref!==current.ref && JSON.stringify(publicCatalog(normalize(data.catalog,{draft:true})))===JSON.stringify(current.catalog)) {
-      state.ref=current.ref;
-    }
     for (const l of current.catalog.looks) saveSignature(l,current.catalog.site.instagram);
     // A saved draft may still be waiting for card generation.
     for (const l of state.catalog.looks) {
@@ -103,6 +103,7 @@ async function open() {
   await loadPrivateImages();
   if(state.ref!==current.ref) notice('A newer version was published. Your private draft is safe. Review the difference before publishing.',true);
   else if(!state.canPublish) notice('The publishing token is missing. You can still edit and save drafts.',true);
+  else if(draft?.updated) notice('A teammate published an update. You’re viewing the latest version with your hidden items.');
   else if(draft) notice('Your private draft was saved '+when(draft.at)+'.');
   await route('overview');
   sync();
@@ -130,6 +131,9 @@ async function route(name,index=0,keep=false) {
   if(name==='history'){ working('Loading publications…');history=(await api('history')).history; }
   place=name;pos=index;
   const catalog=state.catalog;
+  if(name==='website'){
+    [catalog.site.collectionTitle,catalog.site.collectionEm]=collectionHeading(catalog.site,catalog.looks);
+  }
   const pages={
     overview:()=>UI.dashboard(state,src),collection:()=>UI.collection(catalog,src),edit:()=>UI.dress(catalog,index,src),
     reviews:()=>UI.reviews(catalog,src),review:()=>UI.review(catalog,index,src),
@@ -157,8 +161,15 @@ function updateField(input) {
   const {object,prop}=fieldRef(input.dataset.field);
   let value=input.type==='checkbox'?input.checked:input.value;
   if(prop==='features') value=value.split('\n');
-  if(prop==='instagram') value=value.trim().replace(/^@/,'').split('?')[0];
+  if(prop==='instagram') value=object===state.catalog.site?value.trim().replace(/^@/,'').split('?')[0]:postLink(value);
   object[prop]=value;
+  if(prop==='confirmed'){
+    const visible=$('[data-field$=".visible"]');
+    if(visible){
+      visible.disabled=!value||!object.image;
+      if(!value) visible.checked=object.visible=false;
+    }
+  }
   if(prop==='status') {
     const feature=$('[data-act^="feature:"]');if(feature)feature.disabled=value==='hidden';
   }
@@ -261,6 +272,7 @@ async function save(show=true) {
   working('Saving your private draft…');
   const result=await api('save',{catalog,ref:state.ref,revision:state.revision});
   state.revision=result.revision;state.at=result.at;
+  state.needsSave=false;
   dirty=false;sync();notice('');
   if(show)toast('Draft saved. The public site is unchanged.');
 }
@@ -279,12 +291,12 @@ async function preview() {
   // Static links and fonts resolve exactly as in the production lookbook.
   html=html.replace('<head>','<head><base href="'+new URL('../',location.href).href+'">');
   for(const path of media(catalog)) if(src(path).startsWith('blob:')) html=html.replaceAll(path,src(path));
-  const text=catalog.looks.length+' dresses · '+catalog.reviews.length+' reviews';
+  const text=catalog.looks.length+(catalog.looks.length===1?' dress · ':' dresses · ')+catalog.reviews.length+(catalog.reviews.length===1?' review':' reviews');
   modal.className='preview-dialog';
   modal.innerHTML=`<div class="preview-bar">${tool('close','Back to editing','back')}
     <div><h2 id="modalTitle">Preview</h2><small>${text}</small></div>
-    <div class="devices"><button class="tool" aria-label="Desktop preview" aria-pressed="true" data-act="desktop">${icon('desktop')}</button>
-    <button class="tool" aria-label="Mobile preview" aria-pressed="false" data-act="phone">${icon('phone')}</button></div>
+    <div class="devices"><button class="tool" title="Full width" aria-label="Desktop preview" aria-pressed="true" data-act="desktop">${icon('desktop')}</button>
+    <button class="tool" title="Phone width" aria-label="Mobile preview" aria-pressed="false" data-act="phone">${icon('phone')}</button></div>
     ${btn('publish',isPreview()?'Publish locally':'Publish','upload','primary',state.canPublish?'':'disabled')}</div>
     <div class="preview-body"><iframe title="Lookbook preview" referrerpolicy="no-referrer"></iframe></div>`;
   const frame=$('iframe',modal);
@@ -307,6 +319,7 @@ async function checkLive(catalog) {
   const key=deliveryCheck=Symbol();
   for(let i=0;i<25 && state && key===deliveryCheck;i++) {
     await new Promise(resolve=>setTimeout(resolve,isPreview()?500:6500));
+    if(!state || key!==deliveryCheck)return;
     try {
       const res=await fetch('../catalog.json?published='+state.current.ref,{cache:'no-store'});
       if(res.ok && JSON.stringify(await res.json())===JSON.stringify(catalog) && key===deliveryCheck) {
@@ -315,11 +328,12 @@ async function checkLive(catalog) {
       }
     } catch { /* Keep showing the commit status during the deployment. */ }
   }
+  if(state && key===deliveryCheck && !isPreview())notice('GitHub saved this update. Refresh the live site to check deployment before publishing again.',true);
 }
 async function publish() {
   if(!confirm(isPreview()?'Publish to the isolated local preview only?':'Publish this version on vannriti.app? Visible photos and review screenshots will be saved in the public GitHub repository and its history.')) return;
   modal.close();
-  if(dirty||!state.revision)await save(false);
+  if(dirty||state.needsSave||!state.revision)await save(false);
   working('Publishing your collection…');
   let result;
   try { result=await api('publish',{revision:state.revision}); }
@@ -340,10 +354,9 @@ async function restore(i) {
   if(!confirm('Load this version into your editor? Unsaved changes will be replaced. Publishing is a separate step.'))return;
   working('Restoring a private copy…');
   const version=await api('restore',{ref:history[i].ref});
-  const hidden=state.catalog.looks.filter(l=>l.status==='hidden'&&!version.catalog.looks.some(v=>v.id===l.id));
-  const reviews=state.catalog.reviews.filter(r=>!r.visible&&!version.catalog.reviews.some(v=>v.id===r.id));
-  prepareDraft({...version.catalog,looks:[...version.catalog.looks,...hidden],reviews:[...version.catalog.reviews,...reviews]},
-    state.current.ref,state.revision,state.at);
+  const merged=withPrivateItems(version.catalog,state.catalog);
+  if(!merged)throw new Error('This version and your hidden items exceed the catalog limits. Your draft has not changed.');
+  prepareDraft(merged,state.current.ref,state.revision,state.at);
   await loadPrivateImages();
   changed();await route('overview');notice('An older collection is open as a draft. Preview before publishing.');
 }
@@ -387,14 +400,26 @@ async function handle(action,target) {
     case 'restore':await restore(Number(a));break;
     case 'use-live':case 'keep-draft':
       if(key==='use-live') {
-        if(!confirm('Replace this draft with the latest public version, including any hidden items?'))return;
-        prepareDraft(state.current.catalog,state.current.ref,state.revision,state.at);
+        if(!confirm('Replace this draft with the latest public version? Your hidden items are kept unless they are already in that version.'))return;
+        const merged=withPrivateItems(state.current.catalog,state.catalog);
+        if(!merged)throw new Error('This version and your hidden items exceed the catalog limits. Your draft has not changed.');
+        prepareDraft(merged,state.current.ref,state.revision,state.at);
+        await loadPrivateImages();
       }
+      if(key==='keep-draft'&&!confirm('Publishing this draft will replace newer changes by other editors. Keep this version for review?'))return;
       state.ref=state.current.ref;modal.close();notice('');changed();await route('overview');break;
     case 'access':{
       const user=team[Number(a)];
       if(!confirm((user.enabled?'Revoke access for ':'Restore access for ')+user.email+'?'))return;
       working('Updating team access…');await api('access',{email:user.email,enabled:!user.enabled});await route('access');break;
+    }
+    case 'remove-editor':{
+      const user=team[Number(a)];
+      if(state.account.role!=='owner'||user?.role!=='editor'||user.enabled)return;
+      if(!confirm('Remove '+user.email+' from Team access? They will stay blocked. You can add their email again later. This keeps their sign-in record and private draft.'))return;
+      working('Removing the revoked editor…');
+      await api('remove-editor',{email:user.email});
+      await route('access');toast('Editor removed from Team access.');break;
     }
   }
 }

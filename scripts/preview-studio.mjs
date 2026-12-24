@@ -29,6 +29,12 @@ const backend={
   },
   async discard(){draft=null;},
   async team(){return team;},
+  async removeEditor(email) {
+    const i=team.findIndex(user=>user.role==='editor' && !user.enabled && user.email===email);
+    if(i===-1)throw failure(409,'Only revoked editors can be removed.');
+    team.splice(i,1);
+    return team;
+  },
   async changeAccess(email,enabled) {
     const existing=team.find(a=>a.email===email);
     if(existing?.role==='owner')throw failure(403,'Owner access cannot be revoked.');
@@ -49,7 +55,11 @@ stage(JSON.parse(await readFile(root+'catalog.json','utf8')));
 const publisher={
   token:true,
   async revision(){return current.ref;},
-  async read(){return {ref:current.ref,catalog:current.catalog};},
+  async read(ref=current.ref){
+    const version=history.find(x=>x.ref===ref);
+    if(!version)throw failure(404,'The requested local version was not found.');
+    return {ref,catalog:version.catalog};
+  },
   async history(){return history.map(({ref,at,message})=>({ref,at,message}));},
   async restore(ref){return history.find(x=>x.ref===ref);},
   async publish({ref,catalog}){

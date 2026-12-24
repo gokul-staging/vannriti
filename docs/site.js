@@ -295,6 +295,15 @@ controls(gallery, $('.gallery-stage'), delta => showPhoto(photoIndex + delta));
 const reviews = $('.review-strip');
 if (reviews) {
   const viewer = $('.review-viewer');
+  const controls = $('.review-controls');
+  const sizeReviews = () => {
+    const overflow = reviews.scrollWidth > reviews.clientWidth + 1;
+    if (controls) controls.hidden = !overflow;
+    reviews.tabIndex = overflow ? 0 : -1;
+  };
+  sizeReviews();
+  if ('ResizeObserver' in window) new ResizeObserver(sizeReviews).observe(reviews);
+  else window.addEventListener('resize', sizeReviews);
   all('a', reviews).forEach(link => link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey) return;
     event.preventDefault();

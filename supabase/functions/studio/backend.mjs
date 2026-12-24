@@ -54,16 +54,32 @@ export class Backend {
   async changeAccess(email,enabled) {
     if (!emailValid(email) || typeof enabled!=='boolean') throw failure(400,'Enter a valid email address.');
     const address=email.toLowerCase();
-    const [row]=await this.rows('studio_access?select=email,role,user_id&email=eq.'+url(address)+'&limit=1');
+    let [row]=await this.rows('studio_access?select=email,role,user_id,enabled&email=eq.'+url(address)+'&limit=1');
     if (row?.role==='owner') throw failure(400,'The owner account cannot be removed.');
-    if (row) {
-      // Revoked accounts are denied immediately, including with an existing session.
-      if (row.user_id && enabled) await this.call('/auth/v1/admin/users/'+row.user_id,{method:'PUT',json:{ban_duration:'none'}});
-      await this.call('/rest/v1/studio_access?role=eq.editor&email=eq.'+url(address),{method:'PATCH',json:{enabled}});
-      if (row.user_id && !enabled) await this.call('/auth/v1/admin/users/'+row.user_id,{method:'PUT',json:{ban_duration:'876000h'}});
-    } else if (enabled) {
-      await this.call('/rest/v1/studio_access',{method:'POST',json:{email:address,role:'editor'}});
+    if (!row && enabled) {
+      // Re-adding an old address also reconnects its Auth ID. Keep access
+      // disabled until any previous ban has actually been lifted.
+      [row]=await this.rows('studio_access?select=email,role,user_id,enabled',{
+        method:'POST',json:{email:address,role:'editor',enabled:false},prefer:'return=representation'
+      });
     }
+    if(!row || row.role!=='editor')throw failure(409,'The team list has changed. Reopen Team access.');
+    if(row.enabled===enabled)return this.team();
+    const authPath='/auth/v1/admin/users/'+row.user_id;
+    if(row.user_id && enabled)await this.call(authPath,{method:'PUT',json:{ban_duration:'none'}});
+    const filter='studio_access?role=eq.editor&email=eq.'+url(address)+'&enabled=eq.'+String(!enabled);
+    const changed=await this.rows(filter+'&select=user_id',{method:'PATCH',json:{enabled},prefer:'return=representation'});
+    if(changed.length!==1)throw failure(409,'The team list has changed. Reopen Team access.');
+    // Disable Studio access first, including for already-issued sessions.
+    if(changed[0].user_id && !enabled)await this.call('/auth/v1/admin/users/'+changed[0].user_id,{method:'PUT',json:{ban_duration:'876000h'}});
+    return this.team();
+  }
+  async removeEditor(email) {
+    if(!emailValid(email))throw failure(400,'Enter a valid email address.');
+    const removed=await this.rows('rpc/studio_remove_revoked_editor',{
+      method:'POST',json:{target_email:email.toLowerCase()}
+    });
+    if(removed!==true)throw failure(409,'Only revoked editors can be removed. Reopen Team access.');
     return this.team();
   }
   async draft(user) {
