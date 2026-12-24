@@ -15,10 +15,14 @@ function menu(open) {
   nav.classList.toggle('open', open);
   menuToggle.setAttribute('aria-expanded', String(open));
   menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  if (open) $('a', nav).focus({preventScroll: true});
 }
 menuToggle.onclick = () => menu(!nav.classList.contains('open'));
 document.addEventListener('click', event => {
-  if (!menuToggle.contains(event.target)) menu(false);
+  if (nav.classList.contains('open') && !menuToggle.contains(event.target)) menu(false);
+});
+document.addEventListener('focusin', event => {
+  if (nav.classList.contains('open') && !nav.contains(event.target) && event.target !== menuToggle) menu(false);
 });
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && nav.classList.contains('open')) {
@@ -45,7 +49,10 @@ function showLook(index) {
     featured.append(image);
     slides[selected] = image;
   }
-  slides.forEach((image, i) => image.classList.toggle('current', i === selected));
+  slides.forEach((image, i) => {
+    image.classList.toggle('current', i === selected);
+    image.setAttribute('aria-hidden', String(i !== selected));
+  });
   featured.href = '#' + looks[selected].id;
   featured.setAttribute('aria-label', 'Discover ' + names[selected]);
   $('.look-count').textContent = count(selected + 1) + ' / ' + count(looks.length);
@@ -90,11 +97,108 @@ all('[data-unit]').forEach(button => {
   };
 });
 
+// Each choice stays on the device. Reuse the same fabric crops as the lookbook.
+const finder = $('.finder');
+const findButton = $('.find-print');
+const matchLink = $('.see-match');
+const finderBack = $('.finder-back');
+const finderSteps = all('.finder-step');
+const printChoices = all('[data-print]');
+function setCard(link, look) {
+  link.href = 'assets/cards/' + look.id + '.jpg';
+  link.download = 'Vannriti-' + $('h3', look).textContent + '.jpg';
+}
+function findStep(name) {
+  for (const step of finderSteps) step.hidden = step.dataset.step !== name;
+  finderBack.hidden = name === 'cut';
+  finderBack.onclick = () => findStep(name === 'result' ? 'colour' : 'cut');
+  if (!finder.open) openPanel(finder);
+  finder.scrollTop = 0;
+  $('.finder-step:not([hidden]) h2', finder).focus({preventScroll: true});
+}
+findButton.hidden = false;
+findButton.onclick = $('.restart').onclick = () => findStep('cut');
+all('[data-options]').forEach(button => {
+  button.onclick = () => {
+    const choices = button.dataset.options.split(' ');
+    for (const choice of printChoices) {
+      choice.hidden = !choices.includes(choice.dataset.print);
+      const sample = $('.sample', choice);
+      if (choice.hidden || sample.childElementCount) continue;
+      const source = portraits.find(figure => figure.classList.contains(choice.dataset.print));
+      const image = $('.detail img', source).cloneNode();
+      image.alt = '';
+      image.loading = 'eager';
+      sample.append(image);
+    }
+    findStep('colour');
+  };
+});
+printChoices.forEach(choice => {
+  const look = document.getElementById(choice.dataset.print);
+  const name = $('h3', look).textContent;
+  choice.onclick = () => {
+    const download = $('.save-card', finder);
+    setCard(download, look);
+    $('.postcard').src = download.href;
+    $('.postcard').alt = models[looks.indexOf(look)].alt;
+    $('.sr-only', finder).textContent = name;
+    matchLink.href = '#' + look.id;
+    $('span', matchLink).textContent = 'See ' + name;
+    findStep('result');
+  };
+});
+matchLink.onclick = () => finder.close();
+function followFinderLink() {
+  if (location.hash === '#' + finder.id) findStep('cut');
+  else if (finder.open) finder.close();
+}
+finder.addEventListener('close', () => {
+  if (location.hash === '#' + finder.id) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    findButton.focus({preventScroll: true});
+  }
+});
+window.addEventListener('hashchange', followFinderLink);
+
 // The same portraits supply the hero, the scroll sequence and the photo viewer.
 const gallery = $('.gallery');
 const frame = $('.gallery-frame');
 const photos = portraits.flatMap(figure => all('a', figure));
+const shareStatus = $('.share-status');
+const shareUrl = $('.share-url');
+const shareLook = $('.share-look');
 let photoIndex = 0;
+let noticeTimeout;
+function resetShare() {
+  clearTimeout(noticeTimeout);
+  shareStatus.textContent = '';
+  shareUrl.hidden = true;
+}
+gallery.addEventListener('close', resetShare);
+shareLook.onclick = async () => {
+  resetShare();
+  const index = Math.floor(photoIndex / 2);
+  const url = new URL('#' + looks[index].id, $('link[rel="canonical"]').href).href;
+  if (navigator.share) {
+    try {
+      await navigator.share({title: names[index] + ' by Vannriti', url});
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    shareStatus.textContent = names[index] + ' link copied';
+    noticeTimeout = setTimeout(resetShare, 2600);
+  } catch {
+    shareUrl.value = url;
+    shareUrl.hidden = false;
+    shareUrl.focus();
+    shareUrl.select();
+  }
+};
 function setZoom(enabled) {
   frame.setAttribute('aria-pressed', String(enabled));
   frame.setAttribute('aria-label', enabled ? 'Show full photo' : 'Zoom in on the garment');
@@ -113,6 +217,8 @@ function showPhoto(index) {
   frame.className = 'gallery-frame ' + looks[i].id + (detail ? ' closeup' : '');
   frame.replaceChildren(image);
   $('#gallery-title').textContent = names[i];
+  resetShare();
+  setCard($('.save-card', gallery), looks[i]);
   $('.gallery-label').textContent = count(photoIndex + 1) + ' / ' + count(photos.length) + (detail ? '  ·  Up close' : '  ·  On model');
 }
 function viewPhoto(event, index) {
@@ -138,15 +244,16 @@ $('.next', gallery).onclick = () => showPhoto(photoIndex + 1);
 // swipes change a photo, and only within a carousel.
 function controls(region, surface, step) {
   let start;
-  let swiped = false;
+  let lastSwipe = -Infinity;
   region.addEventListener('keydown', event => {
+    if (event.target === shareUrl) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     step(event.key === 'ArrowRight' ? 1 : -1);
   });
   surface.addEventListener('touchstart', event => {
     start = event.touches.length === 1 ? event.touches[0] : null;
-    swiped = false;
+    lastSwipe = -Infinity;
   }, {passive: true});
   surface.addEventListener('touchcancel', () => { start = null; });
   surface.addEventListener('touchend', event => {
@@ -155,14 +262,14 @@ function controls(region, surface, step) {
     const dy = event.changedTouches[0].clientY - start.clientY;
     start = null;
     if (Math.abs(dx) < 42 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
-    swiped = true;
+    lastSwipe = performance.now();
     step(dx < 0 ? 1 : -1);
   }, {passive: true});
   surface.addEventListener('click', event => {
-    if (swiped && event.detail) {
+    if (performance.now() - lastSwipe < 400 && event.detail) {
       event.preventDefault();
       event.stopPropagation();
-      swiped = false;
+      lastSwipe = -Infinity;
     }
   }, true);
 }
@@ -278,6 +385,11 @@ motion.addEventListener('change', layout);
 wide.addEventListener('change', layout);
 window.addEventListener('resize', requestUpdate);
 window.addEventListener('scroll', requestUpdate, {passive: true});
-window.addEventListener('pageshow', requestUpdate);
+// Shared links land immediately on the chosen look. Animate later in-page jumps.
+window.addEventListener('pageshow', () => {
+  requestUpdate();
+  requestAnimationFrame(() => document.documentElement.classList.add('loaded'));
+});
 layout();
+followFinderLink();
 document.fonts.ready.then(requestUpdate);

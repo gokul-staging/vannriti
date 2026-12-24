@@ -53,14 +53,125 @@ def geometry(page):
       width: document.documentElement.clientWidth,
       heading: document.querySelector('h1').scrollWidth,
       intro: document.querySelector('.welcome').clientWidth,
+      actions: document.querySelector('.hero-actions').offsetHeight,
       hero: document.querySelector('.portal').getBoundingClientRect().height,
       images: Array.from(document.images, el=>el.complete && el.naturalWidth === 0 ? el.src : '').filter(Boolean)
     })""")
     assert dims["scroll"] <= dims["width"] + 1, dims
     assert dims["heading"] <= dims["intro"] + 1, dims
+    assert dims["actions"] <= 60, dims
     assert dims["hero"] > 220, dims
     assert not dims["images"], dims
     assert page.locator(".header").bounding_box()["height"] >= 50
+
+
+def check_finder(page, args, label):
+    issues = []
+    finder = page.locator(".finder")
+    page.locator(".find-print").click()
+    assert finder.locator('[data-step=cut]').is_visible()
+    issues += scan(page, args.axe, label + " print finder")
+    for i, name in enumerate(NAMES):
+        slug = name.lower()
+        finder.locator("[data-options]").nth(i // 2).click()
+        options = finder.locator("[data-print]:visible")
+        assert options.count() == 2
+        assert options.locator("small").all_text_contents() == NAMES[i // 2 * 2:i // 2 * 2 + 2]
+        options.locator("img").evaluate_all("imgs => Promise.all(imgs.map(img => img.decode()))")
+        if i == 0:
+            issues += scan(page, args.axe, label + " fabric choices")
+            finder.locator(".finder-back").click()
+            assert finder.locator('[data-step=cut]').is_visible()
+            finder.locator("[data-options]").first.click()
+        finder.locator(f"[data-print={slug}]").click()
+        card = finder.locator(".postcard")
+        assert card.is_visible()
+        card.evaluate("img => img.decode()")
+        assert card.evaluate("img => [img.naturalWidth, img.naturalHeight]") == [1080, 1350]
+        assert finder.locator(".see-match").get_attribute("href") == "#" + slug
+        assert finder.locator(".save-card").get_attribute("href").endswith("/" + slug + ".jpg")
+        assert finder.evaluate("el => el.scrollWidth <= el.clientWidth")
+        if i == 0:
+            issues += scan(page, args.axe, label + " matched look")
+            with page.expect_download() as download:
+                finder.locator(".save-card").click()
+            assert download.value.suggested_filename == f"Vannriti-{name}.jpg"
+            assert download.value.path().read_bytes() == (OUT.parent / f"docs/assets/cards/{slug}.jpg").read_bytes()
+            finder.locator(".finder-back").click()
+            assert finder.locator('[data-step=colour]').is_visible()
+            finder.locator(f"[data-print={slug}]").click()
+        if i < 3:
+            finder.locator(".restart").click()
+        else:
+            finder.locator(".see-match").click()
+            assert not finder.is_visible()
+            page.wait_for_function("() => document.querySelector('#manjal').classList.contains('active')")
+            assert page.url.endswith("#manjal")
+            page.wait_for_timeout(500)
+            go(page, "#top")
+    page.locator(".find-print").click()
+    page.keyboard.press("Escape")
+    assert page.locator(".find-print").evaluate("el => el === document.activeElement")
+    print(label, "four matches, save, back, reset, deep link and focus passed", flush=True)
+    return issues
+
+
+def check_sharing(page):
+    # Record browser API calls locally. No external share dialog or OS clipboard writes.
+    page.evaluate("""() => {
+        Object.defineProperty(navigator, 'share', {configurable: true, value: async data => window.shared = data});
+        Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async s => window.copied = s}});
+    }""")
+    share = page.locator(".share-look")
+    share.click()
+    assert page.evaluate("window.shared") == {"title": "Panithuli by Vannriti", "url": "https://vannriti.app/#panithuli"}
+    page.evaluate("""() => Object.defineProperty(navigator, 'share', {value: async () => {
+        throw new DOMException('Share cancelled', 'AbortError');
+    }})""")
+    share.click()
+    assert not page.evaluate("window.copied")
+    page.evaluate("() => Object.defineProperty(navigator, 'share', {value: undefined})")
+    share.click()
+    assert page.evaluate("window.copied") == "https://vannriti.app/#panithuli"
+    assert page.locator(".share-status").inner_text() == "Panithuli link copied"
+    page.evaluate("() => Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+    share.click()
+    assert page.locator(".share-url").input_value() == "https://vannriti.app/#panithuli"
+    assert page.locator(".share-url").is_visible()
+    page.locator(".gallery .next").click()
+    assert not page.locator(".share-url").is_visible()
+    page.locator(".gallery .prev").click()
+    page.evaluate("() => { delete navigator.clipboard; delete navigator.share; delete window.copied; delete window.shared; }")
+
+
+def check_links(page, url):
+    for width, height, setting in [(1280, 800, "reduce"), (1440, 900, "no-preference"), (390, 844, "no-preference")]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.emulate_media(reduced_motion=setting)
+        for name in NAMES:
+            # Open from a fresh document to mimic arriving from a shared link.
+            page.goto("about:blank")
+            page.goto(url.split("#")[0] + "#" + name.lower())
+            page.evaluate("document.fonts.ready")
+            page.wait_for_function("name => document.querySelector('.swatches [aria-current]').innerText.trim() === name", arg=name)
+            page.wait_for_timeout(250)
+            target = page.locator("#" + name.lower())
+            top = target.bounding_box()["y"]
+            bars = sum(page.locator(selector).bounding_box()["height"] for selector in [".header", ".swatches"])
+            print(width, setting, name, "top", round(top), "header", round(bars), flush=True)
+            assert abs(top - bars) < 6, (name, top, bars)
+    page.goto("about:blank")
+    page.goto(url.split("#")[0] + "#find-my-print")
+    assert page.locator(".finder [data-step=cut]").is_visible()
+    page.locator("[data-options]").first.click()
+    page.locator("[data-print=panithuli]").click()
+    page.locator(".see-match").click()
+    page.wait_for_function("location.hash === '#panithuli'")
+    assert not page.locator(".finder").is_visible()
+    page.goto(url.split("#")[0] + "#find-my-print")
+    page.locator(".finder .close").click()
+    page.wait_for_function("!location.hash")
+    print("Shared links open directly to each print", flush=True)
 
 
 def check_sizes(page):
@@ -79,7 +190,7 @@ def check_sizes(page):
 
 def run(page, args):
     issues = []
-    page.goto(URL)
+    page.goto(args.url)
     page.evaluate("document.fonts.ready")
     page.wait_for_timeout(900)
     assert page.locator('main').count() == 1
@@ -96,6 +207,10 @@ def run(page, args):
         geometry(page)
         if width == 320:
             page.locator(".menu-toggle").click()
+            assert page.locator(".nav a").first.evaluate("el => el === document.activeElement")
+            page.keyboard.press("Escape")
+            assert page.locator(".menu-toggle").evaluate("el => el === document.activeElement")
+            page.locator(".menu-toggle").click()
             page.locator(".nav [data-size-guide]").click()
             check_sizes(page)
             page.keyboard.press('Escape')
@@ -105,6 +220,7 @@ def run(page, args):
         page.set_viewport_size({"width": width, "height": height})
         go(page, "#top")
         issues += scan(page, args.axe, label)
+        issues += check_finder(page, args, label)
         for i in range(4):
             assert page.locator(".look-name").inner_text() == NAMES[i]
             assert page.locator("#featured").get_attribute("href") == "#" + NAMES[i].lower()
@@ -156,12 +272,14 @@ def run(page, args):
                 page.keyboard.press("Escape")
                 assert page.locator("dialog.gallery").is_visible()
                 issues += scan(page, args.axe, label + " gallery")
+                check_sharing(page)
                 if label == 'mobile':
                     swipe(page, ".gallery-stage", "left")
                     assert page.locator(".gallery-frame.closeup").count() == 1
                     swipe(page, ".gallery-stage", "right")
                 for j in range(8):
                     assert page.locator("#gallery-title").inner_text() == NAMES[j//2]
+                    assert page.locator(".gallery .save-card").get_attribute("download") == f"Vannriti-{NAMES[j//2]}.jpg"
                     page.locator(".gallery-frame img").evaluate("img => img.decode()")
                     if args.shots and (j % 2 or j == 0):
                         page.wait_for_timeout(340)
@@ -188,6 +306,8 @@ def run(page, args):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--url", default=URL, help="local or deployed site address")
+    parser.add_argument("--links-only", action="store_true")
     parser.add_argument("--shots", action="store_true")
     parser.add_argument("--axe", type=Path, help="optional path to a local axe.min.js")
     args = parser.parse_args()
@@ -200,7 +320,9 @@ def main():
         page.on("response", lambda res: errors.append(str(res.status) + " " + res.url) if res.status >= 400 else None)
         page.set_default_timeout(5500)
         try:
-            run(page, args)
+            if not args.links_only:
+                run(page, args)
+            check_links(page, args.url)
             assert not errors, errors
         except Exception:
             page.screenshot(path=OUT / "failure.png")

@@ -21,8 +21,8 @@
   <link rel="apple-touch-icon" href="assets/brand/vannriti.png">
   <link rel="preload" href="assets/fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/cormorant-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css">
-  <script defer src="site.js"></script>
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script defer src="site.js?v=2"></script>
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -49,6 +49,13 @@
       <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
       <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
       <symbol id="ruler" viewBox="0 0 24 24"><path d="m2 16 14-14 6 6L8 22Zm3.4-3.4 2 2m1-5 3.3 3.3m0-6.5 2 2"/></symbol>
+      <symbol id="save" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+      <symbol id="share" viewBox="0 0 24 24"><path d="M12 15V2m-5 5 5-5 5 5M7 10H4v11h16V10h-3"/></symbol>
+      <symbol id="samples" viewBox="0 0 28 28">
+        <path d="M4.5 20.5V3h8v17.5a4 4 0 1 1-8 0ZM12.5 12l7-7 5.5 5.5-13.7 12.8m7.4-6.8H25v8H8.5M5 15h7"/>
+        <use href="#flower" x="5.1" y="5.5" width="6.8" height="6.8"/>
+        <circle cx="8.5" cy="20.5" r="1" fill="currentColor"/>
+      </symbol>
       <symbol id="flower" viewBox="-20 -20 40 40" fill="currentColor" stroke="none">
         <path id="petal" d="M0-5C-8-11-5-19 0-19S8-11 0-5Z"/>
         <use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(90)"/>
@@ -90,7 +97,12 @@
           <p class="eyebrow origin"><svg aria-hidden="true"><use href="#flower"/></svg> Made in Madurai</p>
           <h1 id="title">Bringing out the<br><em>colours in you!</em></h1>
           <p class="intro">Soft cotton, Indian prints and easy silhouettes.<br>Indo-Western everyday wear in limited drops.</p>
-          <a class="button" href="#collection">Explore the collection <svg class="icon down" aria-hidden="true"><use href="#arrow"/></svg></a>
+          <div class="hero-actions">
+            <a class="button" href="#collection"><span>Explore <span class="article-word">the </span>collection</span><svg class="icon down" aria-hidden="true"><use href="#arrow"/></svg></a>
+            <button class="text-link find-print" type="button" aria-haspopup="dialog" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#samples"/></svg>Find my print
+            </button>
+          </div>
         </div>
         <div class="showcase" role="region" aria-roledescription="carousel" aria-label="Featured looks">
           <div class="portal">
@@ -258,6 +270,59 @@
     </div>
   </footer>
 
+  <dialog id="find-my-print" class="panel finder" aria-label="Find my print">
+    <button class="round close" type="button" aria-label="Close print finder" autofocus><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+    <button class="round finder-back" type="button" aria-label="Previous question" hidden><svg class="icon left" aria-hidden="true"><use href="#arrow"/></svg></button>
+    <div class="finder-step" data-step="cut">
+      <div class="eyebrow"><svg aria-hidden="true"><use href="#flower"/></svg> 01 / 02 <svg aria-hidden="true"><use href="#flower"/></svg></div>
+      <h2 tabindex="-1">Pick a <em>silhouette</em></h2>
+      <div class="choices">
+        <button type="button" data-options="panithuli kumkum">
+          <span class="sample">
+            <svg viewBox="0 0 160 160" aria-hidden="true">
+              <path class="garment" d="M61 23 38 32Q31 35 29 45L10 124 30 129 47 69Q53 81 51 91L45 136Q79 142 115 136L109 91Q107 81 113 69L130 129 150 124 131 45Q129 35 122 32L99 23Q99 29 99 38C93 34 85 37 80 45 75 37 67 34 61 38Z"/>
+              <path d="M61 23Q80 31 99 23M38 32Q49 43 47 69M122 32Q111 43 113 69M13 116 32 121M147 116 128 121M50 79 57 84 50 89 55 94 50 98M110 79 103 84 110 89 105 94 110 98M49 99C34 86 34 111 49 99Q41 110 42 119M111 99C126 86 126 111 111 99Q119 110 118 119"/>
+              <path class="seam" d="M47 131Q80 137 113 131M58 25V42Q71 35 80 50Q89 35 102 42V25"/>
+              <use href="#flower" x="71" y="69" width="18" height="18"/>
+            </svg>
+          </span>
+          <strong>Full sleeves</strong><small>Side-tie kurti</small>
+        </button>
+        <button type="button" data-options="aazhi manjal">
+          <span class="sample">
+            <svg viewBox="0 0 160 160" aria-hidden="true">
+              <path class="garment" d="M64 23V17Q80 13 96 17V23L115 30Q108 59 120 70C112 92 117 110 124 135Q111 139 88 139L80 99 72 139Q49 139 36 135C43 110 48 92 40 70Q52 59 45 30Z"/>
+              <path d="M64 17Q63 26 77 28V36L80 44 83 36V28Q97 26 96 17M64 23 77 36M96 23 83 36M77 38V99L69 139M83 38V99L91 139"/>
+              <path class="seam" d="M50 30Q57 61 43 73M110 30Q103 61 117 73M38 131Q55 134 70 134M122 131Q105 134 90 134"/>
+              <circle cx="80" cy="51" r="2"/><circle cx="80" cy="65" r="2"/><circle cx="80" cy="79" r="2"/><circle cx="80" cy="93" r="2"/>
+              <use href="#flower" x="91" y="49" width="14" height="14"/>
+            </svg>
+          </span>
+          <strong>Sleeveless</strong><small>Mandarin collar</small>
+        </button>
+      </div>
+    </div>
+    <div class="finder-step" data-step="colour" hidden>
+      <div class="eyebrow"><svg aria-hidden="true"><use href="#flower"/></svg> 02 / 02 <svg aria-hidden="true"><use href="#flower"/></svg></div>
+      <h2 tabindex="-1">Choose a <em>colour</em></h2>
+      <div class="choices">
+        <button type="button" data-print="panithuli" class="panithuli"><span class="sample closeup"></span><strong>Ivory &amp; blue</strong><small>Panithuli</small></button>
+        <button type="button" data-print="kumkum" class="kumkum"><span class="sample closeup"></span><strong>Deep red</strong><small>Kumkum</small></button>
+        <button type="button" data-print="aazhi" class="aazhi"><span class="sample closeup"></span><strong>Ocean blue</strong><small>Aazhi</small></button>
+        <button type="button" data-print="manjal" class="manjal"><span class="sample closeup"></span><strong>Turmeric</strong><small>Manjal</small></button>
+      </div>
+    </div>
+    <div class="finder-step" data-step="result" hidden>
+      <h2 class="eyebrow" tabindex="-1"><svg aria-hidden="true"><use href="#flower"/></svg> Your print <span class="sr-only"></span> <svg aria-hidden="true"><use href="#flower"/></svg></h2>
+      <img class="postcard" width="1080" height="1350" alt="">
+      <div class="result-actions">
+        <a class="button see-match"><span></span><svg class="icon down" aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a class="text-link save-card" download><svg class="icon" aria-hidden="true"><use href="#save"/></svg>Save card</a>
+      </div>
+      <button type="button" class="restart">Start again</button>
+    </div>
+  </dialog>
+
   <dialog class="panel size-panel" aria-labelledby="size-title">
     <button class="round close" aria-label="Close size guide" autofocus><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
     <svg class="bloom" aria-hidden="true"><use href="#flower"/></svg>
@@ -292,8 +357,12 @@
   <dialog class="gallery" aria-labelledby="gallery-title">
     <div class="gallery-top">
       <h2 id="gallery-title" aria-live="polite"></h2>
+      <a class="gallery-action save-card" download aria-label="Save lookbook card" title="Save lookbook card"><svg class="icon" aria-hidden="true"><use href="#save"/></svg><span>Save card</span></a>
+      <button type="button" class="gallery-action share-look" aria-label="Share look" title="Share look"><svg class="icon" aria-hidden="true"><use href="#share"/></svg><span>Share look</span></button>
       <button type="button" class="round close" aria-label="Close photos" autofocus><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
     </div>
+    <div class="share-status" role="status"></div>
+    <input class="share-url" type="url" aria-label="Copy this link to share the look" readonly hidden>
     <div class="gallery-stage">
       <button type="button" class="round prev" aria-label="Previous photo"><svg class="icon left" aria-hidden="true"><use href="#arrow"/></svg></button>
       <button type="button" class="gallery-frame" aria-label="Zoom in on the garment" aria-pressed="false"></button>
