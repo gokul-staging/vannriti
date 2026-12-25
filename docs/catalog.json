@@ -61,6 +61,7 @@
       "name": "Panithuli",
       "status": "live",
       "availableSizes": [
+        "XS",
         "S",
         "M",
         "L",
@@ -90,7 +91,6 @@
       "status": "live",
       "availableSizes": [
         "XS",
-        "S",
         "M",
         "XL"
       ],
@@ -118,6 +118,7 @@
       "status": "live",
       "availableSizes": [
         "XS",
+        "S",
         "M",
         "L",
         "XL"
@@ -147,8 +148,8 @@
       "availableSizes": [
         "XS",
         "S",
-        "M",
-        "L"
+        "L",
+        "XL"
       ],
       "type": "Sleeveless top",
       "cut": "sleeveless",
